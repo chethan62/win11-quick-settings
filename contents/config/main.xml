@@ -3,11 +3,11 @@
   <kcfgfile name=""/>
   <group name="General">
     <entry name="columns" type="Int"><default>3</default></entry>
-    <entry name="tileHeight" type="Int"><default>64</default></entry>
+    <entry name="tileHeight" type="Int"><default>72</default></entry>
     <entry name="tileStyle" type="Int"><default>0</default></entry>
     <entry name="compactIconSize" type="Int"><default>20</default></entry>
     <entry name="tileIconSize" type="Int"><default>24</default></entry>
-    <entry name="cornerRadius" type="Int"><default>6</default></entry>
+    <entry name="cornerRadius" type="Int"><default>8</default></entry>
     <entry name="spacing" type="Int"><default>10</default></entry>
     <entry name="popupWidth" type="Int"><default>380</default></entry>
     <entry name="showBrightness" type="Bool"><default>true</default></entry>

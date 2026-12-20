@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC
 import QtQuick.Templates as T
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
@@ -30,10 +31,12 @@ PlasmoidItem {
     readonly property color accent: Kirigami.Theme.highlightColor
     readonly property color onAccent: (0.299 * accent.r + 0.587 * accent.g + 0.114 * accent.b) > 0.62 ? "#1a1a1a" : "#ffffff"
     function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
-    readonly property color tileBg: alpha(Kirigami.Theme.textColor, 0.085)
-    readonly property color tileBgHover: alpha(Kirigami.Theme.textColor, 0.17)
+    readonly property color tileBg: alpha(Kirigami.Theme.textColor, 0.075)
+    readonly property color tileBgHover: alpha(Kirigami.Theme.textColor, 0.14)
+    readonly property color tileBgPress: alpha(Kirigami.Theme.textColor, 0.05)
     readonly property color tileBorder: alpha(Kirigami.Theme.textColor, 0.08)
     readonly property color activeBg: accent
+    readonly property color activeBgHover: Qt.lighter(accent, 1.12)
     readonly property color activeFg: onAccent
     readonly property color sliderBg: alpha(Kirigami.Theme.textColor, 0.18)
 
@@ -268,38 +271,71 @@ PlasmoidItem {
             id: tile
             readonly property var info: modelData
             readonly property bool pill: cfg.tileStyle === 1
+            // Two-line Win11 label needs ~70 px of tile; shorter tiles keep the
+            // old single-line label so nothing clips.
+            readonly property bool twoLine: !pill && !!(info.sub && String(info.sub).length > 0) && cfg.tileHeight >= 70
+            readonly property color fg: info.active ? root.activeFg : Kirigami.Theme.textColor
             Layout.fillWidth: true
             Layout.preferredWidth: 10
             Layout.preferredHeight: cfg.tileHeight
             clip: true
             radius: pill ? height / 2 : Math.min(cfg.cornerRadius, height / 2)
-            color: info.active ? root.activeBg : (tma.containsMouse ? root.tileBgHover : root.tileBg)
+            color: {
+                if (info.active) {
+                    return tma.pressed ? Qt.darker(root.accent, 1.1)
+                        : tma.containsMouse ? root.activeBgHover : root.activeBg;
+                }
+                return tma.pressed ? root.tileBgPress
+                    : tma.containsMouse ? root.tileBgHover : root.tileBg;
+            }
             border.width: 1
-            border.color: info.active ? Qt.darker(root.accent, 1.12) : root.tileBorder
-            Behavior on color { ColorAnimation { duration: 120 } }
-            scale: tma.pressed ? 0.97 : 1
-            Behavior on scale { NumberAnimation { duration: 90 } }
+            border.color: info.active
+                ? root.alpha(root.activeFg, tma.containsMouse ? 0.34 : 0.16)
+                : root.alpha(Kirigami.Theme.textColor, tma.containsMouse ? 0.16 : 0.07)
+            Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+            Behavior on border.color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+            scale: tma.pressed ? 0.975 : 1
+            Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: pill ? 8 : 9
-                spacing: pill ? 0 : 2
+                anchors.leftMargin: tile.pill ? 8 : 9
+                anchors.rightMargin: tile.pill ? 8 : 9
+                anchors.topMargin: tile.pill ? 8 : (tile.twoLine ? 8 : 9)
+                anchors.bottomMargin: tile.pill ? 8 : (tile.twoLine ? 7 : 9)
+                spacing: (tile.pill || tile.twoLine) ? 0 : 2
 
                 Kirigami.Icon {
                     source: tile.info.icon
-                    color: tile.info.active ? root.activeFg : Kirigami.Theme.textColor
+                    color: tile.fg
                     Layout.preferredWidth: cfg.tileIconSize
                     Layout.preferredHeight: cfg.tileIconSize
                     Layout.alignment: tile.pill ? Qt.AlignHCenter | Qt.AlignTop : Qt.AlignLeft | Qt.AlignTop
                 }
+                Item { visible: !tile.pill; Layout.fillHeight: true }
                 PC3.Label {
-                    text: tile.info.key === "wifi" && tile.info.sub ? tile.info.sub : tile.info.label
-                    color: tile.info.active ? root.activeFg : Kirigami.Theme.textColor
+                    // Win11 tiles put the app name on line 1 and the detail on line 2;
+                    // short tiles fall back to one line (Wi-Fi shows the SSID).
+                    text: tile.twoLine ? tile.info.label
+                        : (tile.info.key === "wifi" && tile.info.sub ? tile.info.sub : tile.info.label)
+                    color: tile.fg
                     font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    font.weight: tile.twoLine ? Font.Medium : Font.Normal
                     elide: Text.ElideRight
                     horizontalAlignment: tile.pill ? Text.AlignHCenter : Text.AlignLeft
                     Layout.fillWidth: true
                     Layout.alignment: tile.pill ? Qt.AlignHCenter | Qt.AlignVCenter : Qt.AlignLeft | Qt.AlignBottom
+                }
+                PC3.Label {
+                    visible: tile.twoLine
+                    text: tile.info.sub ?? ""
+                    color: tile.fg
+                    opacity: 0.7
+                    font.pointSize: Math.max(7, Kirigami.Theme.smallFont.pointSize - 1)
+                    elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignLeft
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignLeft | Qt.AlignBottom
                 }
             }
             MouseArea {
@@ -324,9 +360,15 @@ PlasmoidItem {
             spacing: Kirigami.Units.smallSpacing
 
             Item {
-                implicitWidth: 28; implicitHeight: 28
-                Kirigami.Icon { anchors.centerIn: parent; source: row.icon; width: 20; height: 20 }
-                MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: row.iconClicked() }
+                implicitWidth: 30; implicitHeight: 30
+                Rectangle {
+                    anchors.fill: parent; radius: width / 2
+                    color: Kirigami.Theme.textColor
+                    opacity: sma.pressed ? 0.16 : sma.containsMouse ? 0.10 : 0
+                    Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                }
+                Kirigami.Icon { anchors.centerIn: parent; source: row.icon; width: 18; height: 18 }
+                MouseArea { id: sma; anchors.fill: parent; hoverEnabled: true; onClicked: row.iconClicked() }
             }
             T.Slider {
                 id: sl
@@ -351,20 +393,24 @@ PlasmoidItem {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width; height: 4; radius: 2
                         color: root.sliderBg
+                        Behavior on color { ColorAnimation { duration: 120 } }
                         Rectangle {
                             width: sl.handle.x - sl.leftPadding + sl.handle.width / 2
                             height: parent.height; radius: parent.radius
                             color: root.accent
+                            Behavior on width { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
                         }
                     }
                 }
                 handle: Rectangle {
+                    readonly property bool hot: sl.pressed || sl.hovered
                     x: sl.leftPadding + sl.visualPosition * (sl.availableWidth - width)
                     y: sl.topPadding + sl.availableHeight / 2 - height / 2
-                    implicitWidth: 16; implicitHeight: 16; radius: 8
+                    implicitWidth: hot ? 20 : 16; implicitHeight: implicitWidth; radius: width / 2
                     color: root.accent
-                    border.width: 1
-                    border.color: Qt.darker(root.accent, 1.15)
+                    border.width: 2
+                    border.color: root.alpha(root.activeFg, 0.55)
+                    Behavior on implicitWidth { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
                 }
             }
         }
@@ -380,12 +426,20 @@ PlasmoidItem {
             signal clicked()
             implicitWidth: 30; implicitHeight: 30
             Rectangle {
-                anchors.fill: parent; anchors.margins: 1; radius: 5
+                anchors.fill: parent; anchors.margins: 1; radius: 6
                 color: Kirigami.Theme.textColor
-                opacity: ibma.containsMouse ? 0.12 : 0
+                opacity: ibma.pressed ? 0.16 : ibma.containsMouse ? 0.10 : 0
+                Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
             }
-            Kirigami.Icon { anchors.centerIn: parent; source: ib.icon; width: 18; height: 18 }
+            Kirigami.Icon {
+                anchors.centerIn: parent; source: ib.icon; width: 18; height: 18
+                scale: ibma.pressed ? 0.92 : 1
+                Behavior on scale { NumberAnimation { duration: 90 } }
+            }
             MouseArea { id: ibma; anchors.fill: parent; hoverEnabled: true; onClicked: ib.clicked() }
+            QQC.ToolTip.visible: ibma.containsMouse && ib.tip !== ""
+            QQC.ToolTip.delay: 500
+            QQC.ToolTip.text: ib.tip
         }
     }
 
@@ -440,6 +494,8 @@ PlasmoidItem {
                 source: "arrow-up"
                 Layout.preferredWidth: compact.arrow; Layout.preferredHeight: compact.arrow
                 visible: root.trayItems.length > 0
+                rotation: root.expanded ? 180 : 0
+                Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                 opacity: 0.85
             }
         }
@@ -456,6 +512,17 @@ PlasmoidItem {
         Layout.minimumHeight: content.implicitHeight + pad * 2
         Layout.preferredHeight: content.implicitHeight + pad * 2
         Layout.maximumHeight: content.implicitHeight + pad * 2
+
+        // Mica-style surface: soft top highlight fading into the dialog base.
+        Rectangle {
+            anchors.fill: parent
+            radius: Kirigami.Units.cornerRadius
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: root.alpha(Kirigami.Theme.textColor, 0.055) }
+                GradientStop { position: 0.45; color: "transparent" }
+                GradientStop { position: 1.0; color: root.alpha(Kirigami.Theme.textColor, 0.018) }
+            }
+        }
 
         ColumnLayout {
             id: content
@@ -550,7 +617,7 @@ PlasmoidItem {
                 implicitHeight: 1
                 visible: cfg.showFooter
                 color: Kirigami.Theme.textColor
-                opacity: 0.1
+                opacity: 0.08
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -566,7 +633,8 @@ PlasmoidItem {
                 PC3.Label {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
-                    opacity: 0.8
+                    opacity: 0.85
+                    font.weight: Font.Medium
                     text: root.hasBattery
                         ? root.st.bat + "%" + (root.st.charging === "1" ? "  ·  " + i18n("Charging") : "")
                         : (root.netName || i18n("Not connected"))
@@ -596,7 +664,7 @@ PlasmoidItem {
             anchors.fill: parent
             z: 50
             visible: root.menu !== null
-            radius: 6
+            radius: 8
             color: Kirigami.Theme.backgroundColor
 
             MouseArea { anchors.fill: parent; onClicked: root.menu = null }
