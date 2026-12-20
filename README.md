@@ -1,5 +1,7 @@
 # Win11 Quick Settings
 
+![Quick Settings flyout](docs/quick-settings.png)
+
 Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
 
 - **Panel**: wifi / volume / battery icons + overflow chevron (click = flyout, wheel = volume).
@@ -22,6 +24,8 @@ Then right-click the panel > Add Widgets > **Win11 Quick Settings**. It replaces
 System Tray widget; keep the Notifications widget for the bell + popups.
 
 ## Customise
+
+![Configure page](docs/configure.png)
 
 Right-click the widget > **Configure Win11 Quick Settings**: panel/tile icon sizes,
 tile style, tile height, columns, spacing, corner radius, popup width, which slider/tray/footer
