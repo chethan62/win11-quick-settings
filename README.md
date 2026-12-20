@@ -14,6 +14,16 @@ Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
 
 ## Install
 
+From a fresh clone:
+
+```sh
+git clone https://github.com/chethan62/win11-quick-settings.git
+cd win11-quick-settings
+sh install.sh           # installs the widget, or upgrades if already installed
+```
+
+Or drive `kpackagetool6` directly:
+
 ```sh
 sh install.sh                                                                      # install or upgrade from this checkout
 kpackagetool6 -t Plasma/Applet -i releases/io.github.chethan62.Win11Tray.plasmoid  # install from a package
@@ -22,10 +32,10 @@ kpackagetool6 -t Plasma/Applet -r io.github.chethan62.Win11Tray                 
 sh build.sh                                                                        # rebuild releases/*.plasmoid
 ```
 
-Or from a release file: `kpackagetool6 -t Plasma/Applet -i releases/io.github.chethan62.Win11Tray.plasmoid`
 
 Then right-click the panel > Add Widgets > **Win11 Quick Settings**. It replaces the
-System Tray widget; keep the Notifications widget for the bell + popups.
+System Tray widget; keep the Notifications widget for the bell + popups. If the
+panel does not pick up an install/upgrade: `systemctl --user restart plasma-plasmashell`.
 
 ## Customise
 
