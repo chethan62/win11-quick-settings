@@ -1,0 +1,728 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Templates as T
+import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.plasma5support as P5Support
+import org.kde.plasma.components as PC3
+import org.kde.notificationmanager as NotificationManager
+
+PlasmoidItem {
+    id: root
+
+    readonly property var cfg: Plasmoid.configuration
+    readonly property string scriptPath: decodeURIComponent(
+        Qt.resolvedUrl("../code/qs.sh").toString().replace(/^file:\/\//, ""))
+    readonly property string trayPath: decodeURIComponent(
+        Qt.resolvedUrl("../code/tray.py").toString().replace(/^file:\/\//, ""))
+
+    // ------------------------------------------------------------------ state
+    property var st: ({})            // key=value from `qs.sh state`
+    property var holds: ({})         // key -> { v, t } optimistic values
+    property bool refreshing: false
+    property var trayItems: []
+    property bool trayBusy: false
+    property int dndTick: 0
+    property var menu: null          // open tray context menu: { svc, path, title, items, stack }
+
+    // ------------------------------------------------------------------- look
+    readonly property color accent: Kirigami.Theme.highlightColor
+    readonly property color onAccent: (0.299 * accent.r + 0.587 * accent.g + 0.114 * accent.b) > 0.62 ? "#1a1a1a" : "#ffffff"
+    function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
+    readonly property color tileBg: alpha(Kirigami.Theme.textColor, 0.085)
+    readonly property color tileBgHover: alpha(Kirigami.Theme.textColor, 0.17)
+    readonly property color tileBorder: alpha(Kirigami.Theme.textColor, 0.08)
+    readonly property color activeBg: accent
+    readonly property color activeFg: onAccent
+    readonly property color sliderBg: alpha(Kirigami.Theme.textColor, 0.18)
+
+    // ----------------------------------------------------------- derived state
+    readonly property string netType: {
+        const s = st.net || ""; const i = s.indexOf(":");
+        return i < 0 ? "" : s.slice(0, i);
+    }
+    readonly property string netName: {
+        const s = st.net || ""; const i = s.indexOf(":");
+        return i < 0 ? "" : s.slice(i + 1).replace(/\\:/g, ":");
+    }
+    readonly property string netIcon: st.airplane === "1" ? "network-flightmode-on"
+        : netType === "802-11-wireless" ? "network-wireless-100"
+        : netType === "802-3-ethernet" ? "network-wired-activated"
+        : netType !== "" ? "network-wired" : "network-wireless-0"
+    readonly property bool hasBattery: st.bat !== undefined && st.bat !== ""
+    readonly property string batteryIcon: hasBattery
+        ? "battery-" + ("00" + Math.round(Number(st.bat) / 10) * 10).slice(-3) + (st.charging === "1" ? "-charging" : "")
+        : "battery-missing"
+    readonly property bool hasVolume: st.vol !== undefined
+    readonly property real volume: Number(st.vol || 0)
+    readonly property bool muted: st.mute === "1"
+    readonly property string volumeIcon: (muted || volume <= 0) ? "audio-volume-muted"
+        : volume < 0.34 ? "audio-volume-low" : volume < 0.67 ? "audio-volume-medium" : "audio-volume-high"
+
+    // ------------------------------------------------------- do not disturb
+    NotificationManager.Settings {
+        id: notifSettings
+        Component.onCompleted: if ("live" in notifSettings) notifSettings.live = true
+    }
+    Timer { interval: 4000; repeat: true; running: true; onTriggered: root.dndTick++ }
+    readonly property bool dndOn: {
+        dndTick;
+        const d = notifSettings.notificationsInhibitedUntil;
+        const timed = !!d && !isNaN(d) && d > new Date();
+        return timed || !!notifSettings.notificationsInhibitedByApplication;
+    }
+    function toggleDnd() {
+        if (dndOn) {
+            notifSettings.notificationsInhibitedUntil = undefined;
+            try { notifSettings.revokeApplicationInhibitions(); } catch (e) {}
+        } else {
+            const d = new Date();
+            d.setFullYear(d.getFullYear() + 1);
+            notifSettings.notificationsInhibitedUntil = d;
+        }
+        notifSettings.save();
+        dndTick++;
+    }
+
+    // ------------------------------------------------------------------- exec
+    P5Support.DataSource {
+        id: exec
+        engine: "executable"
+        connectedSources: []
+        property var cbs: ({})
+        property int n: 0
+        onNewData: (sourceName, data) => {
+            const cb = cbs[sourceName];
+            delete cbs[sourceName];
+            disconnectSource(sourceName);
+            if (cb) cb(data["stdout"] || "", data["exit code"]);
+        }
+        function run(cmd, cb) {
+            n += 1;
+            const src = cmd + " #w11qs" + n;   // unique source so commands never collapse
+            if (cb) cbs[src] = cb;
+            connectSource(src);
+        }
+    }
+    function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+    function run(cmd, cb) { exec.run(cmd, cb); }
+    function sh(args, cb) { exec.run("sh " + q(scriptPath) + " " + args, cb); }
+    function hold(k, v) {
+        const o = Object.assign({}, holds); o[k] = { v: v, t: Date.now() + 4000 }; holds = o;
+    }
+
+    function refresh() {
+        if (refreshing) return;
+        refreshing = true;
+        sh("state", out => {
+            refreshing = false;
+            const o = {};
+            out.split("\n").forEach(l => {
+                const i = l.indexOf("=");
+                if (i > 0) o[l.slice(0, i)] = l.slice(i + 1).trim();
+            });
+            const now = Date.now();
+            for (const k in holds) if (holds[k].t > now && st[k] !== undefined) o[k] = holds[k].v;
+            st = o;
+        });
+    }
+
+    function refreshTray() {
+        if (trayBusy) return;
+        trayBusy = true;
+        run("python3 " + q(trayPath) + " list", out => {
+            trayBusy = false;
+            try {
+                const a = JSON.parse(out || "[]");
+                if (Array.isArray(a)) trayItems = a;
+            } catch (e) {}
+        });
+    }
+
+    Timer { interval: 2500; repeat: true; running: root.expanded; triggeredOnStart: true; onTriggered: root.refresh() }
+    Timer { interval: 20000; repeat: true; running: !root.expanded; triggeredOnStart: true; onTriggered: root.refresh() }
+    Timer { interval: 5000; repeat: true; running: root.expanded; triggeredOnStart: true; onTriggered: root.refreshTray() }
+    Component.onCompleted: refreshTray()
+    onExpandedChanged: function() { if (root.expanded) { refresh(); refreshTray(); } else { menu = null; } }
+
+    // ------------------------------------------------------------------ tiles
+    readonly property var tiles: [
+        { key: "wifi", label: i18n("Wi-Fi"), icon: root.netIcon, active: st.wifi === "1",
+          available: st.wifihw === "1", sub: st.wifi === "1" ? (root.netName || i18n("On")) : i18n("Off") },
+        { key: "bluetooth", label: i18n("Bluetooth"), icon: "network-bluetooth", active: st.bt === "1",
+          available: st.bthw === "1", sub: st.bt === "1" ? i18n("On") : i18n("Off") },
+        { key: "airplane", label: i18n("Airplane mode"), icon: "network-flightmode-on", active: st.airplane === "1",
+          available: st.airplanehw === "1" },
+        { key: "night", label: i18n("Night light"), icon: st.night === "1" ? "redshift-status-on-symbolic" : "redshift-status-off-symbolic",
+          active: st.night === "1", available: true },
+        { key: "dark", label: i18n("Dark mode"), icon: "weather-clear-night-symbolic", active: st.dark === "1", available: true },
+        { key: "saver", label: i18n("Power saver"), icon: "battery-020-symbolic", active: st.saver === "1",
+          available: st.saverhw === "1" },
+        { key: "dnd", label: i18n("Do not disturb"), icon: dndOn ? "notifications-disabled" : "notifications",
+          active: dndOn, available: true },
+        { key: "mic", label: i18n("Microphone"), icon: "audio-input-microphone", active: st.micmute === "1",
+          available: st.micmute !== undefined },
+        { key: "shot", label: i18n("Screenshot"), icon: "camera-photo", active: false, available: true }
+    ].filter(t => t.available)
+
+    function act(key) {
+        switch (key) {
+        case "wifi": {
+            const on = st.wifi === "1";
+            hold("wifi", on ? "0" : "1");
+            sh("wifi " + (on ? "off" : "on"), refresh);
+            break;
+        }
+        case "bluetooth": {
+            const on = st.bt === "1";
+            hold("bt", on ? "0" : "1");
+            sh("bt " + (on ? "off" : "on"), refresh);
+            break;
+        }
+        case "airplane": {
+            const on = st.airplane === "1";
+            hold("airplane", on ? "0" : "1");
+            sh("airplane " + (on ? "off" : "on"), refresh);
+            break;
+        }
+        case "night": {
+            const on = st.night === "1";
+            hold("night", on ? "0" : "1");
+            sh("night " + (on ? "off" : "on"), refresh);
+            break;
+        }
+        case "dark": {
+            const on = st.dark === "1";
+            hold("dark", on ? "0" : "1");
+            sh("scheme " + q(on ? cfg.lightScheme : cfg.darkScheme), refresh);
+            break;
+        }
+        case "saver": {
+            const on = st.saver === "1";
+            hold("saver", on ? "0" : "1");
+            sh("saver " + (on ? "off" : "on"), refresh);
+            break;
+        }
+        case "dnd": toggleDnd(); break;
+        case "mic": {
+            const on = st.micmute === "1";
+            hold("micmute", on ? "0" : "1");
+            sh("micmute", refresh);
+            break;
+        }
+        case "shot": expanded = false; sh("shot"); break;
+        }
+    }
+
+    function setVolume(v) {
+        v = Math.max(0, Math.min(1, v));
+        hold("vol", v.toFixed(2));
+        sh("vol " + Math.round(v * 100));
+    }
+    function setBrightness(v) {
+        v = Math.max(0.01, Math.min(1, v));
+        hold("bright", String(Math.round(v * 100)));
+        sh("brightness " + Math.round(v * 100));
+    }
+    function toggleMute() { sh("mute", refresh); }
+
+    function activateTray(it, button, x, y) {
+        if (button === Qt.RightButton) { openMenu(it); return; }
+        run("python3 " + q(trayPath) + " activate " + q(it.svc) + " " + q(it.path) + " " + (x || 0) + " " + (y || 0));
+        expanded = false;
+    }
+
+    function openMenu(it) {
+        // Apps without a dbusmenu still get a chance to show their own menu.
+        if (!it.menu) { run("python3 " + q(trayPath) + " context " + q(it.svc) + " " + q(it.path) + " 0 0"); return; }
+        run("python3 " + q(trayPath) + " menu " + q(it.svc) + " " + q(it.menu), out => {
+            try {
+                const items = JSON.parse(out || "[]");
+                if (Array.isArray(items) && items.length > 0)
+                    menu = { svc: it.svc, path: it.menu, title: it.title, items: items, stack: [] };
+            } catch (e) {}
+        });
+    }
+    function menuClick(info) {
+        if (!menu) return;
+        if (info.sub && info.children && info.children.length > 0) {
+            menu = { svc: menu.svc, path: menu.path, title: info.label || menu.title,
+                     items: info.children, stack: menu.stack.concat([{ title: menu.title, items: menu.items }]) };
+            return;
+        }
+        run("python3 " + q(trayPath) + " event " + q(menu.svc) + " " + q(menu.path) + " " + info.id);
+        menu = null;
+    }
+    function menuBack() {
+        if (!menu || menu.stack.length === 0) return;
+        const prev = menu.stack[menu.stack.length - 1];
+        menu = { svc: menu.svc, path: menu.path, title: prev.title, items: prev.items,
+                 stack: menu.stack.slice(0, -1) };
+    }
+
+    // --------------------------------------------------------------- tile view
+    Component {
+        id: tileComp
+        Rectangle {
+            id: tile
+            readonly property var info: modelData
+            readonly property bool pill: cfg.tileStyle === 1
+            Layout.fillWidth: true
+            Layout.preferredWidth: 10
+            Layout.preferredHeight: cfg.tileHeight
+            clip: true
+            radius: pill ? height / 2 : Math.min(cfg.cornerRadius, height / 2)
+            color: info.active ? root.activeBg : (tma.containsMouse ? root.tileBgHover : root.tileBg)
+            border.width: 1
+            border.color: info.active ? Qt.darker(root.accent, 1.12) : root.tileBorder
+            Behavior on color { ColorAnimation { duration: 120 } }
+            scale: tma.pressed ? 0.97 : 1
+            Behavior on scale { NumberAnimation { duration: 90 } }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: pill ? 8 : 9
+                spacing: pill ? 0 : 2
+
+                Kirigami.Icon {
+                    source: tile.info.icon
+                    color: tile.info.active ? root.activeFg : Kirigami.Theme.textColor
+                    Layout.preferredWidth: cfg.tileIconSize
+                    Layout.preferredHeight: cfg.tileIconSize
+                    Layout.alignment: tile.pill ? Qt.AlignHCenter | Qt.AlignTop : Qt.AlignLeft | Qt.AlignTop
+                }
+                PC3.Label {
+                    text: tile.info.key === "wifi" && tile.info.sub ? tile.info.sub : tile.info.label
+                    color: tile.info.active ? root.activeFg : Kirigami.Theme.textColor
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    elide: Text.ElideRight
+                    horizontalAlignment: tile.pill ? Text.AlignHCenter : Text.AlignLeft
+                    Layout.fillWidth: true
+                    Layout.alignment: tile.pill ? Qt.AlignHCenter | Qt.AlignVCenter : Qt.AlignLeft | Qt.AlignBottom
+                }
+            }
+            MouseArea {
+                id: tma
+                anchors.fill: parent
+                hoverEnabled: true
+                onClicked: root.act(tile.info.key)
+            }
+        }
+    }
+
+    Component {
+        id: sliderRowComp
+        RowLayout {
+            id: row
+            property string icon: ""
+            property string tip: ""
+            property real value: 0
+            property real minimum: 0
+            signal userMoved(real v)
+            signal iconClicked()
+            spacing: Kirigami.Units.smallSpacing
+
+            Item {
+                implicitWidth: 28; implicitHeight: 28
+                Kirigami.Icon { anchors.centerIn: parent; source: row.icon; width: 20; height: 20 }
+                MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: row.iconClicked() }
+            }
+            T.Slider {
+                id: sl
+                Layout.fillWidth: true
+                from: 0; to: 1
+                live: true
+                hoverEnabled: true
+                wheelEnabled: true
+                stepSize: 0.01
+                padding: 6
+                implicitWidth: 200
+                implicitHeight: 26
+                Binding on value { when: !sl.pressed; value: row.value }
+                onMoved: row.userMoved(Math.max(row.minimum, sl.value))
+
+                background: Item {
+                    x: sl.leftPadding
+                    y: sl.topPadding
+                    width: sl.availableWidth
+                    height: sl.availableHeight
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width; height: 4; radius: 2
+                        color: root.sliderBg
+                        Rectangle {
+                            width: sl.handle.x - sl.leftPadding + sl.handle.width / 2
+                            height: parent.height; radius: parent.radius
+                            color: root.accent
+                        }
+                    }
+                }
+                handle: Rectangle {
+                    x: sl.leftPadding + sl.visualPosition * (sl.availableWidth - width)
+                    y: sl.topPadding + sl.availableHeight / 2 - height / 2
+                    implicitWidth: 16; implicitHeight: 16; radius: 8
+                    color: root.accent
+                    border.width: 1
+                    border.color: Qt.darker(root.accent, 1.15)
+                }
+            }
+        }
+    }
+
+    // ----------------------------------------------------------------- footer
+    Component {
+        id: iconBtnComp
+        Item {
+            id: ib
+            property string icon: ""
+            property string tip: ""
+            signal clicked()
+            implicitWidth: 30; implicitHeight: 30
+            Rectangle {
+                anchors.fill: parent; anchors.margins: 1; radius: 5
+                color: Kirigami.Theme.textColor
+                opacity: ibma.containsMouse ? 0.12 : 0
+            }
+            Kirigami.Icon { anchors.centerIn: parent; source: ib.icon; width: 18; height: 18 }
+            MouseArea { id: ibma; anchors.fill: parent; hoverEnabled: true; onClicked: ib.clicked() }
+        }
+    }
+
+    // --------------------------------------------------- compact representation
+    compactRepresentation: MouseArea {
+        id: compact
+        hoverEnabled: true
+        property bool wasExpanded: false
+
+        // Fixed width: the panel sizes the applet once, so a width that grows
+        // with the icons (volume/battery/arrow appear after the first refresh)
+        // would center the overflow over the neighbouring applets.
+        readonly property int slot: Math.max(12, cfg.compactIconSize || 20)
+        readonly property int arrow: Math.round(slot * 0.75)
+        readonly property int gap: 4
+        implicitWidth: slot * 3 + arrow + gap * 3 + Kirigami.Units.smallSpacing * 2
+        implicitHeight: Kirigami.Units.iconSizes.small + Kirigami.Units.smallSpacing
+
+        // Without Layout hints the panel sizes the applet by its default slot and
+        // the centred row overflows over the neighbouring applets.
+        Layout.minimumWidth: implicitWidth
+        Layout.preferredWidth: implicitWidth
+        Layout.maximumWidth: implicitWidth
+        Layout.minimumHeight: implicitHeight
+        Layout.preferredHeight: implicitHeight
+
+        onPressed: wasExpanded = root.expanded
+        onClicked: root.expanded = !wasExpanded
+        onWheel: w => {
+            const d = w.angleDelta.y !== 0 ? w.angleDelta.y : -w.angleDelta.x;
+            root.setVolume(root.volume + d / 120 * 0.05);
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 2
+            radius: 5
+            color: Kirigami.Theme.textColor
+            opacity: root.expanded ? 0.14 : compact.containsMouse ? 0.08 : 0
+            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+        }
+
+        RowLayout {
+            id: grid
+            anchors.centerIn: parent
+            spacing: 4
+
+            Kirigami.Icon { source: root.netIcon; Layout.preferredWidth: compact.slot; Layout.preferredHeight: compact.slot }
+            Kirigami.Icon { source: root.volumeIcon; Layout.preferredWidth: compact.slot; Layout.preferredHeight: compact.slot; visible: root.hasVolume }
+            Kirigami.Icon { source: root.batteryIcon; Layout.preferredWidth: compact.slot; Layout.preferredHeight: compact.slot; visible: root.hasBattery }
+            Kirigami.Icon {
+                source: "arrow-up"
+                Layout.preferredWidth: compact.arrow; Layout.preferredHeight: compact.arrow
+                visible: root.trayItems.length > 0
+                opacity: 0.85
+            }
+        }
+    }
+
+    // ------------------------------------------------------ full representation
+    fullRepresentation: Item {
+        id: full
+        readonly property int pad: Kirigami.Units.smallSpacing * 2
+
+        Layout.minimumWidth: cfg.popupWidth
+        Layout.preferredWidth: cfg.popupWidth
+        Layout.maximumWidth: cfg.popupWidth
+        Layout.minimumHeight: content.implicitHeight + pad * 2
+        Layout.preferredHeight: content.implicitHeight + pad * 2
+        Layout.maximumHeight: content.implicitHeight + pad * 2
+
+        ColumnLayout {
+            id: content
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: full.pad
+            spacing: cfg.spacing
+
+            // Toggle tiles
+            GridLayout {
+                Layout.fillWidth: true
+                columns: Math.max(1, cfg.columns)
+                columnSpacing: cfg.spacing
+                rowSpacing: cfg.spacing
+                Repeater {
+                    model: root.tiles
+                    delegate: tileComp
+                }
+            }
+
+            // Brightness + volume sliders
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: Kirigami.Units.smallSpacing
+                spacing: Kirigami.Units.smallSpacing
+                visible: brightRow.visible || volRow.visible
+
+                Loader {
+                    id: brightRow
+                    Layout.fillWidth: true
+                    active: cfg.showBrightness && root.st.brighthw === "1"
+                    visible: active
+                    sourceComponent: sliderRowComp
+                    onLoaded: {
+                        item.icon = "brightness-high";
+                        item.minimum = 0.01;
+                        item.value = Qt.binding(() => Number(root.st.bright || 0) / 100);
+                        item.userMoved.connect(v => root.setBrightness(v));
+                    }
+                }
+                Loader {
+                    id: volRow
+                    Layout.fillWidth: true
+                    active: cfg.showVolume && root.hasVolume
+                    visible: active
+                    sourceComponent: sliderRowComp
+                    onLoaded: {
+                        item.icon = Qt.binding(() => root.volumeIcon);
+                        item.value = Qt.binding(() => root.muted ? 0 : root.volume);
+                        item.iconClicked.connect(() => root.toggleMute());
+                        item.userMoved.connect(v => root.setVolume(v));
+                    }
+                }
+            }
+
+            // App tray icons
+            Flow {
+                Layout.fillWidth: true
+                Layout.preferredHeight: childrenRect.height
+                spacing: 4
+                visible: cfg.showTray && root.trayItems.length > 0
+
+                Repeater {
+                    model: root.trayItems
+                    delegate:                        Rectangle {
+                        id: trayIcon
+                        readonly property var item: modelData
+                        readonly property int isz: Math.round(cfg.tileIconSize * 0.85)
+                        width: isz + 16; height: isz + 16
+                        radius: 6
+                        color: tma.containsMouse ? root.tileBgHover : "transparent"
+                        Kirigami.Icon {
+                            anchors.centerIn: parent
+                            source: String(trayIcon.item.icon).charAt(0) === "/" ? "file://" + trayIcon.item.icon : trayIcon.item.icon
+                            width: trayIcon.isz; height: trayIcon.isz
+                        }
+                        MouseArea {
+                            id: tma
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            onClicked: mouse => root.activateTray(trayIcon.item, mouse.button, 0, 0)
+                        }
+                    }
+                }
+            }
+
+            // Footer
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                visible: cfg.showFooter
+                color: Kirigami.Theme.textColor
+                opacity: 0.1
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: cfg.showFooter
+                spacing: Kirigami.Units.smallSpacing
+
+                Kirigami.Icon {
+                    readonly property bool bat: root.hasBattery
+                    source: bat ? root.batteryIcon : root.netIcon
+                    Layout.preferredWidth: 18; Layout.preferredHeight: 18
+                    Layout.leftMargin: Kirigami.Units.smallSpacing
+                }
+                PC3.Label {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    opacity: 0.8
+                    text: root.hasBattery
+                        ? root.st.bat + "%" + (root.st.charging === "1" ? "  ·  " + i18n("Charging") : "")
+                        : (root.netName || i18n("Not connected"))
+                }
+                Loader {
+                    sourceComponent: iconBtnComp
+                    onLoaded: {
+                        item.icon = "configure";
+                        item.tip = i18n("System Settings");
+                        item.clicked.connect(() => { root.expanded = false; root.sh("launch systemsettings"); });
+                    }
+                }
+                Loader {
+                    sourceComponent: iconBtnComp
+                    onLoaded: {
+                        item.icon = "system-shutdown";
+                        item.tip = i18n("Power");
+                        item.clicked.connect(() => { root.expanded = false; root.sh("logout"); });
+                    }
+                }
+            }
+        }
+
+        // Tray icon context menu overlay
+        Rectangle {
+            id: menuOverlay
+            anchors.fill: parent
+            z: 50
+            visible: root.menu !== null
+            radius: 6
+            color: Kirigami.Theme.backgroundColor
+
+            MouseArea { anchors.fill: parent; onClicked: root.menu = null }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.smallSpacing * 2
+                spacing: 4
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    visible: root.menu !== null && root.menu.stack.length > 0
+                    Loader {
+                        sourceComponent: iconBtnComp
+                        onLoaded: {
+                            item.icon = "arrow-left";
+                            item.tip = i18n("Back");
+                            item.clicked.connect(() => root.menuBack());
+                        }
+                    }
+                    PC3.Label {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        font.bold: true
+                        text: root.menu ? root.menu.title : ""
+                    }
+                }
+                PC3.Label {
+                    visible: root.menu !== null && root.menu.stack.length === 0
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    font.bold: true
+                    text: root.menu ? root.menu.title : ""
+                }
+
+                Flickable {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    contentHeight: menuCol.implicitHeight
+                    clip: true
+
+                    ColumnLayout {
+                        id: menuCol
+                        width: parent.width
+                        spacing: 0
+                        Repeater {
+                            model: root.menu ? root.menu.items.filter(i => i.visible) : []
+                            delegate: menuItemComp
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------- tray menu item
+    Component {
+        id: menuItemComp
+        Rectangle {
+            id: mi
+            readonly property var info: modelData
+            Layout.fillWidth: true
+            Layout.preferredHeight: info.type === "separator" ? 9 : 30
+            radius: 4
+            color: info.type !== "separator" && mima.containsMouse && info.enabled ? root.tileBgHover : "transparent"
+
+            Rectangle {
+                visible: mi.info.type === "separator"
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: 4
+                anchors.rightMargin: 4
+                height: 1
+                color: Kirigami.Theme.textColor
+                opacity: 0.15
+            }
+            RowLayout {
+                visible: mi.info.type !== "separator"
+                anchors.fill: parent
+                anchors.leftMargin: 6
+                anchors.rightMargin: 6
+                spacing: 8
+
+                Kirigami.Icon {
+                    visible: mi.info.icon !== ""
+                    source: mi.info.icon
+                    Layout.preferredWidth: 16
+                    Layout.preferredHeight: 16
+                    opacity: mi.info.enabled ? 1 : 0.4
+                }
+                PC3.Label {
+                    Layout.fillWidth: true
+                    text: mi.info.label
+                    elide: Text.ElideRight
+                    opacity: mi.info.enabled ? 1 : 0.4
+                }
+                Kirigami.Icon {
+                    visible: mi.info.sub || mi.info.checked
+                    source: mi.info.sub ? "arrow-right" : "checkmark"
+                    Layout.preferredWidth: 14
+                    Layout.preferredHeight: 14
+                    opacity: mi.info.enabled ? 0.9 : 0.4
+                }
+            }
+            MouseArea {
+                id: mima
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: mi.info.type !== "separator" && mi.info.enabled
+                onClicked: root.menuClick(mi.info)
+            }
+        }
+    }
+
+    // ------------------------------------------------------------- plasmoid API
+    Plasmoid.icon: "preferences-system"
+    Plasmoid.status: PlasmaCore.Types.ActiveStatus
+    preferredRepresentation: compactRepresentation
+    toolTipMainText: i18n("Quick Settings")
+    toolTipSubText: {
+        const parts = [];
+        if (root.netName) parts.push(root.netName);
+        if (root.hasVolume) parts.push(i18n("Volume %1%", Math.round(root.volume * 100)) + (root.muted ? " (" + i18n("muted") + ")" : ""));
+        if (root.hasBattery) parts.push(i18n("Battery %1%", root.st.bat));
+        return parts.join("  ·  ");
+    }
+}

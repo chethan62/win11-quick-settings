@@ -1,0 +1,14 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "io.github.chethan62.Win11Tray",
+    "Name": "Win11 Quick Settings",
+    "Description": "Windows 11-style system tray and quick-settings flyout",
+    "Icon": "preferences-system",
+    "Category": "System Information",
+    "License": "MIT",
+    "Version": "0.1.0",
+    "Authors": [{ "Name": "chethan62" }]
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

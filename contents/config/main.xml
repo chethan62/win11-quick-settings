@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="columns" type="Int"><default>3</default></entry>
+    <entry name="tileHeight" type="Int"><default>64</default></entry>
+    <entry name="tileStyle" type="Int"><default>0</default></entry>
+    <entry name="compactIconSize" type="Int"><default>20</default></entry>
+    <entry name="tileIconSize" type="Int"><default>24</default></entry>
+    <entry name="cornerRadius" type="Int"><default>6</default></entry>
+    <entry name="spacing" type="Int"><default>10</default></entry>
+    <entry name="popupWidth" type="Int"><default>380</default></entry>
+    <entry name="showBrightness" type="Bool"><default>true</default></entry>
+    <entry name="showVolume" type="Bool"><default>true</default></entry>
+    <entry name="showTray" type="Bool"><default>true</default></entry>
+    <entry name="showFooter" type="Bool"><default>true</default></entry>
+    <entry name="darkScheme" type="String"><default>BreezeDark</default></entry>
+    <entry name="lightScheme" type="String"><default>BreezeLight</default></entry>
+  </group>
+</kcfg>
