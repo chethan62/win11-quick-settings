@@ -15,7 +15,11 @@ Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
 ## Install
 
 ```sh
-sh install.sh
+sh install.sh                                                                      # install or upgrade from this checkout
+kpackagetool6 -t Plasma/Applet -i releases/io.github.chethan62.Win11Tray.plasmoid  # install from a package
+kpackagetool6 -t Plasma/Applet -u releases/io.github.chethan62.Win11Tray.plasmoid  # upgrade installed
+kpackagetool6 -t Plasma/Applet -r io.github.chethan62.Win11Tray                    # uninstall
+sh build.sh                                                                        # rebuild releases/*.plasmoid
 ```
 
 Or from a release file: `kpackagetool6 -t Plasma/Applet -i releases/io.github.chethan62.Win11Tray.plasmoid`
@@ -31,11 +35,4 @@ Right-click the widget > **Configure Win11 Quick Settings**: panel/tile icon siz
 tile style, tile height, columns, spacing, corner radius, popup width, which slider/tray/footer
 sections show, and the dark/light color scheme names used by the Dark mode tile.
 
-## Build / uninstall
-
-```sh
-sh build.sh                                                   # releases/*.plasmoid
-kpackagetool6 -t Plasma/Applet -r io.github.chethan62.Win11Tray
-```
-
-License: MIT
+License: MIT (see LICENSE).
