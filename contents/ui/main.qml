@@ -292,10 +292,7 @@ PlasmoidItem {
             border.color: info.active
                 ? root.alpha(root.activeFg, tma.containsMouse ? 0.34 : 0.16)
                 : root.alpha(Kirigami.Theme.textColor, tma.containsMouse ? 0.16 : 0.07)
-            Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
-            Behavior on border.color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
             scale: tma.pressed ? 0.975 : 1
-            Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
 
             ColumnLayout {
                 anchors.fill: parent
@@ -368,7 +365,6 @@ PlasmoidItem {
                     anchors.fill: parent; radius: width / 2
                     color: Kirigami.Theme.textColor
                     opacity: sma.pressed ? 0.16 : sma.containsMouse ? 0.10 : 0
-                    Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                 }
                 Kirigami.Icon { anchors.centerIn: parent; source: row.icon; width: 18; height: 18 }
                 MouseArea { id: sma; anchors.fill: parent; hoverEnabled: true; onClicked: row.iconClicked() }
@@ -399,12 +395,10 @@ PlasmoidItem {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width; height: 4; radius: 2
                         color: root.sliderBg
-                        Behavior on color { ColorAnimation { duration: 120 } }
                         Rectangle {
                             width: sl.handle.x - sl.leftPadding + sl.handle.width / 2
                             height: parent.height; radius: parent.radius
                             color: root.accent
-                            Behavior on width { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
                         }
                     }
                 }
@@ -416,7 +410,6 @@ PlasmoidItem {
                     color: root.accent
                     border.width: 2
                     border.color: root.alpha(root.activeFg, 0.55)
-                    Behavior on implicitWidth { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
                 }
             }
         }
@@ -435,12 +428,10 @@ PlasmoidItem {
                 anchors.fill: parent; anchors.margins: 1; radius: 6
                 color: Kirigami.Theme.textColor
                 opacity: ibma.pressed ? 0.16 : ibma.containsMouse ? 0.10 : 0
-                Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
             }
             Kirigami.Icon {
                 anchors.centerIn: parent; source: ib.icon; width: 18; height: 18
                 scale: ibma.pressed ? 0.92 : 1
-                Behavior on scale { NumberAnimation { duration: 90 } }
             }
             MouseArea { id: ibma; anchors.fill: parent; hoverEnabled: true; onClicked: ib.clicked() }
             QQC.ToolTip.visible: ibma.containsMouse && ib.tip !== ""
@@ -485,7 +476,6 @@ PlasmoidItem {
             radius: 5
             color: Kirigami.Theme.textColor
             opacity: root.expanded ? 0.14 : compact.containsMouse ? 0.08 : 0
-            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
         }
 
         RowLayout {
@@ -501,7 +491,6 @@ PlasmoidItem {
                 Layout.preferredWidth: compact.arrow; Layout.preferredHeight: compact.arrow
                 visible: root.trayItems.length > 0
                 rotation: root.expanded ? 180 : 0
-                Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                 opacity: 0.85
             }
         }
