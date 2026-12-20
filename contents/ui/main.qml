@@ -569,7 +569,15 @@ PlasmoidItem {
                         item.icon = Qt.binding(() => root.volumeIcon);
                         item.value = Qt.binding(() => root.muted ? 0 : root.volume);
                         item.iconClicked.connect(() => root.toggleMute());
-                        item.userMoved.connect(v => root.setVolume(v));
+                        item.userMoved.connect(v => {
+                            // Dragging volume while muted un-mutes, like Windows 11;
+                            // otherwise the thumb snaps back to 0 and looks dead.
+                            if (root.muted && v > 0) {
+                                root.hold("mute", "0");
+                                root.sh("mute", root.refresh);
+                            }
+                            root.setVolume(v);
+                        });
                     }
                 }
             }
