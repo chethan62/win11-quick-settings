@@ -8,7 +8,8 @@ Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
 - **Flyout**: 3x3 tiles (Wi-Fi, Bluetooth, Airplane mode, Night light, Dark mode,
   Power saver, Do not disturb, Microphone, Screenshot), brightness + volume sliders,
   app tray icons (left click = activate, right click = dbusmenu context menu),
-  battery footer with System Settings / Power buttons.
+  battery footer with System Settings / Power buttons; hover tooltips on tiles,
+  sliders (live %) and tray icons.
 - Requires: `nmcli`, `bluetoothctl`, `wpctl`, `busctl`, `dbus-send`, `kreadconfig6`/`kwriteconfig6`,
   `powerprofilesctl`, `spectacle`, `python3` (each tile hides itself when its tool is missing).
 
@@ -36,6 +37,18 @@ sh build.sh                                                                     
 Then right-click the panel > Add Widgets > **Win11 Quick Settings**. It replaces the
 System Tray widget; keep the Notifications widget for the bell + popups. If the
 panel does not pick up an install/upgrade: `systemctl --user restart plasma-plasmashell`.
+
+### Uninstall
+
+Remove the widget from the panel first (right-click it > **Remove**), then:
+
+```sh
+kpackagetool6 -t Plasma/Applet -r io.github.chethan62.Win11Tray
+systemctl --user restart plasma-plasmashell   # only if a stale entry remains in the panel
+```
+
+The source checkout and `releases/*.plasmoid` stay untouched; reinstall anytime with
+`sh install.sh` or `kpackagetool6 -t Plasma/Applet -i releases/io.github.chethan62.Win11Tray.plasmoid`.
 
 ## Customise
 

@@ -344,6 +344,9 @@ PlasmoidItem {
                 hoverEnabled: true
                 onClicked: root.act(tile.info.key)
             }
+            QQC.ToolTip.visible: tma.containsMouse && !tma.pressed
+            QQC.ToolTip.delay: 700
+            QQC.ToolTip.text: tile.info.sub ? tile.info.label + " · " + tile.info.sub : tile.info.label
         }
     }
 
@@ -383,6 +386,9 @@ PlasmoidItem {
                 implicitHeight: 26
                 Binding on value { when: !sl.pressed; value: row.value }
                 onMoved: row.userMoved(Math.max(row.minimum, sl.value))
+                QQC.ToolTip.visible: sl.pressed || sl.hovered
+                QQC.ToolTip.delay: 250
+                QQC.ToolTip.text: Math.round(sl.value * 100) + "%"
 
                 background: Item {
                     x: sl.leftPadding
@@ -607,6 +613,9 @@ PlasmoidItem {
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             onClicked: mouse => root.activateTray(trayIcon.item, mouse.button, 0, 0)
                         }
+                        QQC.ToolTip.visible: tma.containsMouse && String(trayIcon.item.title || "") !== ""
+                        QQC.ToolTip.delay: 600
+                        QQC.ToolTip.text: trayIcon.item.title || ""
                     }
                 }
             }
