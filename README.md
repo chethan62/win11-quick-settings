@@ -10,7 +10,8 @@ Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
   app tray icons (left click = activate, right click = dbusmenu context menu),
   battery footer with System Settings / Power buttons; hover tooltips on tiles,
   sliders (live %) and tray icons. Dragging the volume slider while muted
-  un-mutes (Windows 11 behaviour).
+  un-mutes (Windows 11 behaviour). The applet's own tray tooltip refreshes its
+  state on hover, so volume/battery/network text is current even between polls.
 - Requires: `nmcli`, `bluetoothctl`, `wpctl`, `busctl`, `dbus-send`, `kreadconfig6`/`kwriteconfig6`,
   `powerprofilesctl`, `spectacle`, `python3` (each tile hides itself when its tool is missing).
 

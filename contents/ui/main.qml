@@ -465,6 +465,9 @@ PlasmoidItem {
 
         onPressed: wasExpanded = root.expanded
         onClicked: root.expanded = !wasExpanded
+        // Hovering the tray icon shows the Plasma tooltip; refresh state first
+        // so its text is current even when the collapsed 20s poll is stale.
+        onEntered: root.refresh()
         onWheel: w => {
             const d = w.angleDelta.y !== 0 ? w.angleDelta.y : -w.angleDelta.x;
             root.setVolume(root.volume + d / 120 * 0.05);
