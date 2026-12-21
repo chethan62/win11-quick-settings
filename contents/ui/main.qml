@@ -26,11 +26,23 @@ PlasmoidItem {
     property bool trayBusy: false
     property int dndTick: 0
     property var menu: null          // open tray context menu: { svc, path, title, items, stack }
+    property var wifiNets: []
+    property bool wifiOpen: false
+    property bool wifiBusy: false
+    property string wifiPendingSsid: ""
+    property string wifiPass: ""
+    property string wifiError: ""
+    property bool wifiSavedTry: false
 
     // ------------------------------------------------------------------- look
     readonly property color accent: Kirigami.Theme.highlightColor
     readonly property color onAccent: (0.299 * accent.r + 0.587 * accent.g + 0.114 * accent.b) > 0.62 ? "#1a1a1a" : "#ffffff"
     function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
+    readonly property bool lightTheme: {
+        const c = Kirigami.Theme.backgroundColor;
+        const lin = function(v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+        return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b) > 0.5;
+    }
     readonly property color tileBg: alpha(Kirigami.Theme.textColor, 0.09)
     readonly property color tileBgHover: alpha(Kirigami.Theme.textColor, 0.14)
     readonly property color tileBgPress: alpha(Kirigami.Theme.textColor, 0.05)
@@ -143,11 +155,65 @@ PlasmoidItem {
         });
     }
 
+    function refreshWifi() {
+        if (root.st.wifi !== "1") { root.wifiNets = []; root.wifiBusy = false; return; }
+        root.wifiBusy = true;
+        sh("wifilist", out => {
+            root.wifiBusy = false;
+            const a = [];
+            String(out || "").split("\n").forEach(line => {
+                if (!line) return;
+                const f = line.split("\t");
+                if (f.length < 4) return;
+                a.push({ inuse: f[0] === "1", signal: Number(f[1] || 0),
+                         secured: f[2] !== "", ssid: f.slice(3).join("\t") });
+            });
+            a.sort((x, y) => (Number(y.inuse) - Number(x.inuse)) || (y.signal - x.signal));
+            root.wifiNets = a;
+        });
+    }
+
+    function connectWifi(net) {
+        if (!net || !net.ssid) return;
+        root.wifiError = "";
+        root.wifiPass = "";
+        // Secured networks always go through our password prompt: letting nmcli
+        // reuse a saved profile triggers a KDE Wallet unlock dialog instead.
+        if (net.secured && !net.inuse) {
+            root.wifiPendingSsid = net.ssid;
+        } else {
+            root.sh("wificonnect " + q(net.ssid), (out, code) => {
+                if (code !== 0) root.wifiError = i18n("Could not connect to %1", net.ssid);
+                root.refresh();
+                root.refreshWifi();
+            });
+        }
+    }
+
+    function submitWifiPassword() {
+        if (!root.wifiPendingSsid || root.wifiPass.length === 0) return;
+        root.wifiError = "";
+        const ssid = root.wifiPendingSsid;
+        root.sh("wificonnect " + q(ssid) + " " + q(root.wifiPass), (out, code) => {
+            if (code === 0) {
+                root.wifiPendingSsid = "";
+                root.wifiPass = "";
+                root.refresh();
+                root.refreshWifi();
+            } else {
+                root.wifiError = i18n("Wrong password or connection failed");
+            }
+        });
+    }
+
     Timer { interval: 2500; repeat: true; running: root.expanded; triggeredOnStart: true; onTriggered: root.refresh() }
     Timer { interval: 20000; repeat: true; running: !root.expanded; triggeredOnStart: true; onTriggered: root.refresh() }
     Timer { interval: 5000; repeat: true; running: root.expanded; triggeredOnStart: true; onTriggered: root.refreshTray() }
     Component.onCompleted: refreshTray()
-    onExpandedChanged: function() { if (root.expanded) { refresh(); refreshTray(); } else { menu = null; } }
+    onExpandedChanged: function() {
+        if (root.expanded) { refresh(); refreshTray(); }
+        else { menu = null; root.wifiOpen = false; root.wifiPendingSsid = ""; root.wifiError = ""; }
+    }
 
     // ------------------------------------------------------------------ tiles
     readonly property var tiles: [
@@ -173,8 +239,17 @@ PlasmoidItem {
         switch (key) {
         case "wifi": {
             const on = st.wifi === "1";
-            hold("wifi", on ? "0" : "1");
-            sh("wifi " + (on ? "off" : "on"), refresh);
+            if (on) {
+                root.wifiOpen = !root.wifiOpen;
+                if (root.wifiOpen) root.refreshWifi();
+            } else {
+                hold("wifi", "1");
+                sh("wifi on", () => {
+                    root.refresh();
+                    root.wifiOpen = true;
+                    root.refreshWifi();
+                });
+            }
             break;
         }
         case "bluetooth": {
@@ -218,10 +293,24 @@ PlasmoidItem {
         }
     }
 
+    function wheelVolume(w) {
+        if (!w) return;
+        w.accepted = true;
+        if (!root.hasVolume) { root.refresh(); return; }
+        const d = w.angleDelta.y !== 0 ? w.angleDelta.y : -w.angleDelta.x;
+        if (d !== 0) {
+            // Use the optimistic value when recent wheel steps are still queued,
+            // otherwise fast scrolling reads a stale st.vol and drops steps.
+            const h = root.holds.vol;
+            const base = (h && h.t > Date.now()) ? Number(h.v) : root.volume;
+            root.setVolume(base + d / 120 * 0.05);
+        }
+    }
     function setVolume(v) {
+        if (!isFinite(v)) return;
         v = Math.max(0, Math.min(1, v));
         hold("vol", v.toFixed(2));
-        sh("vol " + Math.round(v * 100));
+        sh("vol " + Math.round(v * 100), () => root.refresh());
     }
     function setBrightness(v) {
         v = Math.max(0.01, Math.min(1, v));
@@ -492,10 +581,7 @@ PlasmoidItem {
         // Hovering the tray icon shows the Plasma tooltip; refresh state first
         // so its text is current even when the collapsed 20s poll is stale.
         onEntered: root.refresh()
-        onWheel: w => {
-            const d = w.angleDelta.y !== 0 ? w.angleDelta.y : -w.angleDelta.x;
-            root.setVolume(root.volume + d / 120 * 0.05);
-        }
+        onWheel: w => root.wheelVolume(w)
 
         Rectangle {
             anchors.fill: parent
@@ -511,7 +597,21 @@ PlasmoidItem {
             spacing: 4
 
             Kirigami.Icon { source: root.netIcon; Layout.preferredWidth: compact.slot; Layout.preferredHeight: compact.slot }
-            Kirigami.Icon { source: root.volumeIcon; Layout.preferredWidth: compact.slot; Layout.preferredHeight: compact.slot; visible: root.hasVolume }
+            Kirigami.Icon {
+                id: volIcon
+                source: root.volumeIcon
+                Layout.preferredWidth: compact.slot
+                Layout.preferredHeight: compact.slot
+                visible: root.hasVolume
+            }
+            // Dedicated wheel catcher over the volume glyph so scrolling on it
+            // works even where the panel swallows wheel events on other icons.
+            MouseArea {
+                anchors.fill: volIcon
+                acceptedButtons: Qt.NoButton
+                hoverEnabled: true
+                onWheel: w => root.wheelVolume(w)
+            }
             Kirigami.Icon { source: root.batteryIcon; Layout.preferredWidth: compact.slot; Layout.preferredHeight: compact.slot; visible: root.hasBattery }
             Kirigami.Icon {
                 source: "arrow-up"
@@ -565,6 +665,150 @@ PlasmoidItem {
                 Repeater {
                     model: root.tiles
                     delegate: tileComp
+                }
+            }
+
+            // Wi-Fi network picker (expanded from the Wi-Fi tile)
+            ColumnLayout {
+                id: wifiPanel
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+                visible: root.wifiOpen && root.st.wifi === "1"
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+                    PC3.Label {
+                        Layout.fillWidth: true
+                        text: i18n("Wi-Fi networks")
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                    }
+                    PC3.ToolButton {
+                        text: i18n("Turn off")
+                        Accessible.name: i18n("Turn off Wi-Fi")
+                        onClicked: {
+                            root.wifiOpen = false;
+                            root.wifiPendingSsid = "";
+                            root.hold("wifi", "0");
+                            root.sh("wifioff", root.refresh);
+                        }
+                    }
+                    PC3.ToolButton {
+                        text: i18n("Rescan")
+                        Accessible.name: i18n("Rescan Wi-Fi networks")
+                        onClicked: root.refreshWifi()
+                    }
+                    PC3.ToolButton {
+                        icon.name: "window-close"
+                        text: i18n("Close")
+                        display: QQC.AbstractButton.IconOnly
+                        Accessible.name: i18n("Close Wi-Fi networks")
+                        onClicked: root.wifiOpen = false
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+                    visible: root.wifiPendingSsid !== ""
+                    PC3.Label {
+                        Layout.fillWidth: true
+                        text: i18n("Connect to %1", root.wifiPendingSsid)
+                        elide: Text.ElideRight
+                        font.weight: Font.Medium
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+                        PC3.TextField {
+                            id: wifiPassField
+                            Layout.fillWidth: true
+                            placeholderText: i18n("Password")
+                            echoMode: TextInput.Password
+                            text: root.wifiPass
+                            onTextEdited: root.wifiPass = text
+                            onAccepted: root.submitWifiPassword()
+                        }
+                        PC3.Button {
+                            text: i18n("Connect")
+                            onClicked: root.submitWifiPassword()
+                        }
+                        PC3.Button {
+                            text: i18n("Cancel")
+                            onClicked: { root.wifiPendingSsid = ""; root.wifiPass = ""; root.wifiError = ""; }
+                        }
+                    }
+                }
+                PC3.Label {
+                    visible: root.wifiError !== ""
+                    Layout.fillWidth: true
+                    text: root.wifiError
+                    color: Kirigami.Theme.negativeTextColor
+                    elide: Text.ElideRight
+                }
+
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(contentHeight,
+                        Kirigami.Units.gridUnit * 1.8 * 4 + 2 * 3)
+                    visible: root.wifiNets.length > 0
+                    clip: true
+                    spacing: 2
+                    model: root.wifiNets
+                    QQC.ScrollBar.vertical: QQC.ScrollBar { policy: QQC.ScrollBar.AsNeeded }
+                    delegate: Rectangle {
+                        id: netRow
+                        required property var modelData
+                        width: ListView.view ? ListView.view.width : 0
+                        height: Kirigami.Units.gridUnit * 1.8
+                        radius: Math.min(cfg.cornerRadius, height / 2)
+                        color: netMouse.containsMouse ? root.tileBgHover
+                            : (netRow.modelData.inuse ? root.tileBg : "transparent")
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Kirigami.Units.smallSpacing * 2
+                            anchors.rightMargin: Kirigami.Units.smallSpacing * 4
+                            spacing: Kirigami.Units.smallSpacing
+                            Kirigami.Icon {
+                                source: netRow.modelData.signal >= 75 ? "network-wireless-100"
+                                    : netRow.modelData.signal >= 50 ? "network-wireless-75"
+                                    : netRow.modelData.signal >= 25 ? "network-wireless-50" : "network-wireless-25"
+                                Layout.preferredWidth: 18; Layout.preferredHeight: 18
+                            }
+                            PC3.Label {
+                                Layout.fillWidth: true
+                                text: netRow.modelData.ssid
+                                elide: Text.ElideRight
+                                font.weight: netRow.modelData.inuse ? Font.Medium : Font.Normal
+                            }
+                            PC3.Label {
+                                visible: netRow.modelData.inuse
+                                text: i18n("Connected")
+                                opacity: 0.75
+                            }
+                            Kirigami.Icon {
+                                visible: netRow.modelData.secured
+                                source: "object-locked"
+                                Layout.preferredWidth: 14; Layout.preferredHeight: 14
+                                opacity: 0.75
+                            }
+                        }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: netRow.modelData.ssid + (netRow.modelData.inuse ? " " + i18n("Connected") : "")
+                        Accessible.focusable: true
+                        MouseArea {
+                            id: netMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: root.connectWifi(netRow.modelData)
+                        }
+                    }
+                }
+                PC3.Label {
+                    visible: root.wifiNets.length === 0
+                    text: root.wifiBusy ? i18n("Scanning…") : i18n("No Wi-Fi networks found")
+                    opacity: 0.75
                 }
             }
 
@@ -628,7 +872,9 @@ PlasmoidItem {
                         readonly property int isz: Math.round(cfg.tileIconSize * 0.85)
                         width: isz + 16; height: isz + 16
                         radius: 6
-                        color: tma.containsMouse ? root.tileBgHover : root.alpha(Kirigami.Theme.textColor, 0.04)
+                        color: root.lightTheme
+                            ? root.alpha(Kirigami.Theme.textColor, tma.containsMouse ? 0.58 : 0.45)
+                            : (tma.containsMouse ? root.tileBgHover : root.alpha(Kirigami.Theme.textColor, 0.04))
                         Accessible.role: Accessible.Button
                         Accessible.name: String(trayIcon.item.title || "")
                         Accessible.focusable: true

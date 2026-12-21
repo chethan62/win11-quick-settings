@@ -4,14 +4,20 @@
 
 Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
 
-- **Panel**: wifi / volume / battery icons + overflow chevron (click = flyout, wheel = volume).
+- **Panel**: wifi / volume / battery icons + overflow chevron (click = flyout, wheel
+  over the volume icon = adjust volume, 1 step = 5%).
 - **Flyout**: 3x3 tiles (Wi-Fi, Bluetooth, Airplane mode, Night light, Dark mode,
   Power saver, Do not disturb, Microphone, Screenshot), brightness + volume sliders,
   app tray icons (left click = activate, right click = dbusmenu context menu),
   battery footer with System Settings / Power buttons; hover tooltips on tiles,
   sliders (live %) and tray icons. Dragging the volume slider while muted
-  un-mutes (Windows 11 behaviour). The applet's own tray tooltip refreshes its
-  state on hover, so volume/battery/network text is current even between polls.
+  un-mutes (Windows 11 behaviour). Clicking the **Wi-Fi tile** expands a network
+  picker (connected network pinned first, signal icons, lock marks); open networks
+  connect directly and secured ones show an inline password prompt (the password is
+  passed to `nmcli`, so KDE Wallet never prompts). The applet's own tray tooltip
+  refreshes its state on hover, so volume/battery/network text is current even
+  between polls. Tray icons get a mid-tone plate on light themes so white SNI
+  glyphs stay visible.
 - Requires: `nmcli`, `bluetoothctl`, `wpctl`, `busctl`, `dbus-send`, `kreadconfig6`/`kwriteconfig6`,
   `powerprofilesctl`, `spectacle`, `python3` (each tile hides itself when its tool is missing).
 
