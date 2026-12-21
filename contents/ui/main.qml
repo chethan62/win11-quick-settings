@@ -628,7 +628,7 @@ PlasmoidItem {
                         readonly property int isz: Math.round(cfg.tileIconSize * 0.85)
                         width: isz + 16; height: isz + 16
                         radius: 6
-                        color: tma.containsMouse ? root.tileBgHover : "transparent"
+                        color: tma.containsMouse ? root.tileBgHover : root.alpha(Kirigami.Theme.textColor, 0.04)
                         Accessible.role: Accessible.Button
                         Accessible.name: String(trayIcon.item.title || "")
                         Accessible.focusable: true
