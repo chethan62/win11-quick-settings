@@ -14,7 +14,9 @@ Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
   un-mutes (Windows 11 behaviour). Clicking the **Wi-Fi tile** expands a network
   picker (connected network pinned first, signal icons, lock marks); open networks
   connect directly and secured ones show an inline password prompt (the password is
-  passed to `nmcli`, so KDE Wallet never prompts). The applet's own tray tooltip
+  passed to `nmcli`, so KDE Wallet never prompts). App tray icons are ordered
+  alphabetically by title, and SNI `IconPixmap` payloads are decoded to cached PNGs
+  (`~/.cache/win11-quick-settings`) when an app has no themed `IconName`. The applet's own tray tooltip
   refreshes its state on hover, so volume/battery/network text is current even
   between polls. Tray icons get a mid-tone plate on light themes so white SNI
   glyphs stay visible.

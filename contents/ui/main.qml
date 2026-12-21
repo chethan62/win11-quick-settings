@@ -38,11 +38,6 @@ PlasmoidItem {
     readonly property color accent: Kirigami.Theme.highlightColor
     readonly property color onAccent: (0.299 * accent.r + 0.587 * accent.g + 0.114 * accent.b) > 0.62 ? "#1a1a1a" : "#ffffff"
     function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
-    readonly property bool lightTheme: {
-        const c = Kirigami.Theme.backgroundColor;
-        const lin = function(v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-        return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b) > 0.5;
-    }
     readonly property color tileBg: alpha(Kirigami.Theme.textColor, 0.09)
     readonly property color tileBgHover: alpha(Kirigami.Theme.textColor, 0.14)
     readonly property color tileBgPress: alpha(Kirigami.Theme.textColor, 0.05)
@@ -598,19 +593,10 @@ PlasmoidItem {
 
             Kirigami.Icon { source: root.netIcon; Layout.preferredWidth: compact.slot; Layout.preferredHeight: compact.slot }
             Kirigami.Icon {
-                id: volIcon
                 source: root.volumeIcon
                 Layout.preferredWidth: compact.slot
                 Layout.preferredHeight: compact.slot
                 visible: root.hasVolume
-            }
-            // Dedicated wheel catcher over the volume glyph so scrolling on it
-            // works even where the panel swallows wheel events on other icons.
-            MouseArea {
-                anchors.fill: volIcon
-                acceptedButtons: Qt.NoButton
-                hoverEnabled: true
-                onWheel: w => root.wheelVolume(w)
             }
             Kirigami.Icon { source: root.batteryIcon; Layout.preferredWidth: compact.slot; Layout.preferredHeight: compact.slot; visible: root.hasBattery }
             Kirigami.Icon {
@@ -872,9 +858,7 @@ PlasmoidItem {
                         readonly property int isz: Math.round(cfg.tileIconSize * 0.85)
                         width: isz + 16; height: isz + 16
                         radius: 6
-                        color: root.lightTheme
-                            ? root.alpha(Kirigami.Theme.textColor, tma.containsMouse ? 0.58 : 0.45)
-                            : (tma.containsMouse ? root.tileBgHover : root.alpha(Kirigami.Theme.textColor, 0.04))
+                        color: tma.containsMouse ? root.tileBgHover : root.alpha(Kirigami.Theme.textColor, 0.04)
                         Accessible.role: Accessible.Button
                         Accessible.name: String(trayIcon.item.title || "")
                         Accessible.focusable: true

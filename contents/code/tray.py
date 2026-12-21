@@ -5,13 +5,17 @@
   tray.py activate SVC PATH X Y           -> left click
   tray.py context SVC PATH X Y            -> right click (ContextMenu)
 
-ponytail: no dbusmenu, no IconPixmap decoding — theme IconName only, apps that
-ship pixmap-only icons fall back to a generic icon. Add dbusmenu when an app's
-right-click menu matters.
+IconPixmap arrays are decoded to cached PNGs for apps that don't provide a
+themed IconName; tray items are ordered by title so the quick-settings row is
+stable. ponytail: dbusmenu support only for items exposing Menu (see cmd_menu).
 """
+import hashlib
 import json
+import os
+import struct
 import subprocess
 import sys
+import zlib
 
 W = "org.kde.StatusNotifierWatcher"
 WP = "/StatusNotifierWatcher"
@@ -47,6 +51,65 @@ def prop(svc, path, name):
     return data(bus("get-property", svc, path, SNI, name))
 
 
+def _png(path, w, h, argb):
+    """Write RGBA PNG from SNI ARGB32 big-endian pixels using stdlib only."""
+    stride = w * 4
+    raw = bytearray()
+    for y in range(h):
+        raw.append(0)
+        row = argb[y * stride:(y + 1) * stride]
+        for x in range(0, len(row), 4):
+            a, r, g, b = row[x], row[x + 1], row[x + 2], row[x + 3]
+            raw.extend((r, g, b, a))
+
+    def chunk(tag, body):
+        return (struct.pack(">I", len(body)) + tag + body
+                + struct.pack(">I", zlib.crc32(tag + body) & 0xFFFFFFFF))
+
+    png = b"\x89PNG\r\n\x1a\n"
+    png += chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+    png += chunk(b"IDAT", zlib.compress(bytes(raw), 9))
+    png += chunk(b"IEND", b"")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(png)
+    os.replace(tmp, path)
+
+
+def icon_for(svc, path, title, icon):
+    generic = icon == "application-x-executable"
+    # app-provided icon theme path (IconThemePath + IconName)
+    theme_path = prop(svc, path, "IconThemePath") or ""
+    if isinstance(theme_path, str) and theme_path and icon and not icon.startswith("/"):
+        cand = os.path.join(theme_path, icon + ".png")
+        if os.path.isfile(cand):
+            return cand
+    if icon and icon.startswith("/") and os.path.isfile(icon):
+        return icon
+    if not generic and theme_path is None:
+        return icon
+    pix = prop(svc, path, "IconPixmap")
+    if isinstance(pix, list) and pix:
+        best = None
+        for entry in pix:
+            try:
+                w, h, raw = int(entry[0]), int(entry[1]), entry[2]
+            except Exception:
+                continue
+            if w > 0 and h > 0 and isinstance(raw, list) and len(raw) >= w * h * 4:
+                if best is None or w * h > best[0] * best[1]:
+                    best = (w, h, raw)
+        if best:
+            w, h, raw = best
+            key = hashlib.md5((svc + path + title + str(w) + "x" + str(h)).encode()).hexdigest()[:16]
+            out = os.path.expanduser("~/.cache/win11-quick-settings/tray-" + key + ".png")
+            if not os.path.isfile(out):
+                _png(out, w, h, [int(v) & 0xFF for v in raw])
+            return out
+    return icon or "application-x-executable"
+
+
 def cmd_list():
     names = data(bus("get-property", W, WP, W, "RegisteredStatusNotifierItems")) or []
     out = []
@@ -57,6 +120,7 @@ def cmd_list():
         path = "/" + rest
         title = prop(svc, path, "Title") or prop(svc, path, "Id") or svc
         icon = prop(svc, path, "IconName") or "application-x-executable"
+        icon = icon_for(svc, path, title, icon) if icon == "application-x-executable" else icon_for(svc, path, title, icon)
         menu = prop(svc, path, "Menu") or ""
         out.append({
             "svc": svc,
@@ -66,6 +130,7 @@ def cmd_list():
             "status": prop(svc, path, "Status") or "Active",
             "menu": "" if menu == "/" else menu,
         })
+    out.sort(key=lambda x: str(x.get("title", "")).lower())
     print(json.dumps(out))
 
 
