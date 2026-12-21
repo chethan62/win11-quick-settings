@@ -31,7 +31,7 @@ PlasmoidItem {
     readonly property color accent: Kirigami.Theme.highlightColor
     readonly property color onAccent: (0.299 * accent.r + 0.587 * accent.g + 0.114 * accent.b) > 0.62 ? "#1a1a1a" : "#ffffff"
     function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
-    readonly property color tileBg: alpha(Kirigami.Theme.textColor, 0.075)
+    readonly property color tileBg: alpha(Kirigami.Theme.textColor, 0.09)
     readonly property color tileBgHover: alpha(Kirigami.Theme.textColor, 0.14)
     readonly property color tileBgPress: alpha(Kirigami.Theme.textColor, 0.05)
     readonly property color tileBorder: alpha(Kirigami.Theme.textColor, 0.08)
@@ -302,7 +302,7 @@ PlasmoidItem {
             border.width: tile.activeFocus ? 2 : 1
             border.color: tile.activeFocus ? Kirigami.Theme.focusColor : (info.active
                 ? root.alpha(root.activeFg, tma.containsMouse ? 0.34 : 0.16)
-                : root.alpha(Kirigami.Theme.textColor, tma.containsMouse ? 0.16 : 0.07))
+                : root.alpha(Kirigami.Theme.textColor, tma.containsMouse ? 0.18 : 0.12))
             scale: tma.pressed ? 0.975 : 1
 
             ColumnLayout {
