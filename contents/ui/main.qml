@@ -270,6 +270,17 @@ PlasmoidItem {
         Rectangle {
             id: tile
             readonly property var info: modelData
+
+            Accessible.role: Accessible.Button
+            Accessible.name: tile.info.label + (tile.info.sub ? " · " + tile.info.sub : "")
+            Accessible.checkable: true
+            Accessible.checked: tile.info.active === true
+            Accessible.focusable: true
+            Accessible.focused: tile.activeFocus
+            activeFocusOnTab: true
+            Keys.onSpacePressed: root.act(tile.info.key)
+            Keys.onReturnPressed: root.act(tile.info.key)
+            Keys.onEnterPressed: root.act(tile.info.key)
             readonly property bool pill: cfg.tileStyle === 1
             // Two-line Win11 label needs ~70 px of tile; shorter tiles keep the
             // old single-line label so nothing clips.
@@ -288,10 +299,10 @@ PlasmoidItem {
                 return tma.pressed ? root.tileBgPress
                     : tma.containsMouse ? root.tileBgHover : root.tileBg;
             }
-            border.width: 1
-            border.color: info.active
+            border.width: tile.activeFocus ? 2 : 1
+            border.color: tile.activeFocus ? Kirigami.Theme.focusColor : (info.active
                 ? root.alpha(root.activeFg, tma.containsMouse ? 0.34 : 0.16)
-                : root.alpha(Kirigami.Theme.textColor, tma.containsMouse ? 0.16 : 0.07)
+                : root.alpha(Kirigami.Theme.textColor, tma.containsMouse ? 0.16 : 0.07))
             scale: tma.pressed ? 0.975 : 1
 
             ColumnLayout {
@@ -372,6 +383,7 @@ PlasmoidItem {
             T.Slider {
                 id: sl
                 Layout.fillWidth: true
+                Accessible.name: row.tip
                 from: 0; to: 1
                 live: true
                 hoverEnabled: true
@@ -424,10 +436,19 @@ PlasmoidItem {
             property string tip: ""
             signal clicked()
             implicitWidth: 30; implicitHeight: 30
+            Accessible.role: Accessible.Button
+            Accessible.name: ib.tip
+            Accessible.focusable: true
+            Accessible.focused: ib.activeFocus
+            activeFocusOnTab: true
+            Keys.onSpacePressed: ib.clicked()
+            Keys.onReturnPressed: ib.clicked()
             Rectangle {
                 anchors.fill: parent; anchors.margins: 1; radius: 6
                 color: Kirigami.Theme.textColor
                 opacity: ibma.pressed ? 0.16 : ibma.containsMouse ? 0.10 : 0
+                border.width: ib.activeFocus ? 2 : 0
+                border.color: Kirigami.Theme.focusColor
             }
             Kirigami.Icon {
                 anchors.centerIn: parent; source: ib.icon; width: 18; height: 18
@@ -444,6 +465,9 @@ PlasmoidItem {
     compactRepresentation: MouseArea {
         id: compact
         hoverEnabled: true
+        Accessible.role: Accessible.Button
+        Accessible.name: i18n("Quick Settings")
+        Accessible.focusable: true
         property bool wasExpanded: false
 
         // Fixed width: the panel sizes the applet once, so a width that grows
@@ -503,6 +527,8 @@ PlasmoidItem {
     fullRepresentation: Item {
         id: full
         readonly property int pad: Kirigami.Units.smallSpacing * 2
+        focus: true
+        Keys.onEscapePressed: Plasmoid.expanded = false
 
         Layout.minimumWidth: cfg.popupWidth
         Layout.preferredWidth: cfg.popupWidth
@@ -557,6 +583,7 @@ PlasmoidItem {
                     sourceComponent: sliderRowComp
                     onLoaded: {
                         item.icon = "brightness-high";
+                        item.tip = i18n("Brightness");
                         item.minimum = 0.01;
                         item.value = Qt.binding(() => Number(root.st.bright || 0) / 100);
                         item.userMoved.connect(v => root.setBrightness(v));
@@ -570,6 +597,7 @@ PlasmoidItem {
                     sourceComponent: sliderRowComp
                     onLoaded: {
                         item.icon = Qt.binding(() => root.volumeIcon);
+                        item.tip = i18n("Volume");
                         item.value = Qt.binding(() => root.muted ? 0 : root.volume);
                         item.iconClicked.connect(() => root.toggleMute());
                         item.userMoved.connect(v => {
@@ -601,6 +629,15 @@ PlasmoidItem {
                         width: isz + 16; height: isz + 16
                         radius: 6
                         color: tma.containsMouse ? root.tileBgHover : "transparent"
+                        Accessible.role: Accessible.Button
+                        Accessible.name: String(trayIcon.item.title || "")
+                        Accessible.focusable: true
+                        Accessible.focused: trayIcon.activeFocus
+                        activeFocusOnTab: true
+                        Keys.onSpacePressed: root.activateTray(trayIcon.item, Qt.LeftButton, 0, 0)
+                        Keys.onReturnPressed: root.activateTray(trayIcon.item, Qt.LeftButton, 0, 0)
+                        border.width: trayIcon.activeFocus ? 2 : 0
+                        border.color: Kirigami.Theme.focusColor
                         Kirigami.Icon {
                             anchors.centerIn: parent
                             source: String(trayIcon.item.icon).charAt(0) === "/" ? "file://" + trayIcon.item.icon : trayIcon.item.icon
