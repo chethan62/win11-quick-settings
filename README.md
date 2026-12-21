@@ -61,3 +61,8 @@ tile style, tile height, columns, spacing, corner radius, popup width, which sli
 sections show, and the dark/light color scheme names used by the Dark mode tile.
 
 License: MIT (see LICENSE).
+
+## Translations
+
+All user-visible strings use `i18n()`/`i18np()`. Regenerate the template with
+`sh scripts/extract-i18n.sh` (`po/template.pot`).

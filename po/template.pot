@@ -1,0 +1,174 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-21 13:47+0530\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: contents/ui/configAppearance.qml:27
+msgid "Tile style:"
+msgstr ""
+
+#: contents/ui/configAppearance.qml:28
+msgid "Windows 11 tiles"
+msgstr ""
+
+#: contents/ui/configAppearance.qml:28
+msgid "Pills"
+msgstr ""
+
+#: contents/ui/configAppearance.qml:32
+msgid "Panel icon size:"
+msgstr ""
+
+#: contents/ui/configAppearance.qml:38
+msgid "Tile icon size:"
+msgstr ""
+
+#: contents/ui/configAppearance.qml:44
+msgid "Tile height:"
+msgstr ""
+
+#: contents/ui/configAppearance.qml:50
+msgid "Tile columns:"
+msgstr ""
+
+#: contents/ui/configAppearance.qml:56
+msgid "Spacing:"
+msgstr ""
+
+#: contents/ui/configAppearance.qml:62
+msgid "Corner radius:"
+msgstr ""
+
+#: contents/ui/configAppearance.qml:68
+msgid "Popup width:"
+msgstr ""
+
+#: contents/ui/configAppearance.qml:77
+msgid "Show brightness slider"
+msgstr ""
+
+#: contents/ui/configAppearance.qml:81
+msgid "Show volume slider"
+msgstr ""
+
+#: contents/ui/configAppearance.qml:85
+msgid "Show tray app icons"
+msgstr ""
+
+#: contents/ui/configAppearance.qml:89
+msgid "Show footer"
+msgstr ""
+
+#: contents/ui/configAppearance.qml:95
+msgid "Dark color scheme:"
+msgstr ""
+
+#: contents/ui/configAppearance.qml:99
+msgid "Light color scheme:"
+msgstr ""
+
+#: contents/ui/main.qml:154
+msgid "Wi-Fi"
+msgstr ""
+
+#: contents/ui/main.qml:155 contents/ui/main.qml:157
+msgid "On"
+msgstr ""
+
+#: contents/ui/main.qml:155 contents/ui/main.qml:157
+msgid "Off"
+msgstr ""
+
+#: contents/ui/main.qml:156
+msgid "Bluetooth"
+msgstr ""
+
+#: contents/ui/main.qml:158
+msgid "Airplane mode"
+msgstr ""
+
+#: contents/ui/main.qml:160
+msgid "Night light"
+msgstr ""
+
+#: contents/ui/main.qml:162
+msgid "Dark mode"
+msgstr ""
+
+#: contents/ui/main.qml:163
+msgid "Power saver"
+msgstr ""
+
+#: contents/ui/main.qml:165
+msgid "Do not disturb"
+msgstr ""
+
+#: contents/ui/main.qml:167
+msgid "Microphone"
+msgstr ""
+
+#: contents/ui/main.qml:169
+msgid "Screenshot"
+msgstr ""
+
+#: contents/ui/main.qml:469 contents/ui/main.qml:834
+msgid "Quick Settings"
+msgstr ""
+
+#: contents/ui/main.qml:586
+msgid "Brightness"
+msgstr ""
+
+#: contents/ui/main.qml:600
+msgid "Volume"
+msgstr ""
+
+#: contents/ui/main.qml:685
+msgid "Charging"
+msgstr ""
+
+#: contents/ui/main.qml:686
+msgid "Not connected"
+msgstr ""
+
+#: contents/ui/main.qml:692
+msgid "System Settings"
+msgstr ""
+
+#: contents/ui/main.qml:700
+msgid "Power"
+msgstr ""
+
+#: contents/ui/main.qml:731
+msgid "Back"
+msgstr ""
+
+#: contents/ui/main.qml:838
+msgid "Volume %1%"
+msgstr ""
+
+#: contents/ui/main.qml:838
+msgid "muted"
+msgstr ""
+
+#: contents/ui/main.qml:839
+msgid "Battery %1%"
+msgstr ""
+
+#: contents/config/config.qml:6
+msgid "Appearance"
+msgstr ""
