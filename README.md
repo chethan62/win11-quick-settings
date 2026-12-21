@@ -62,6 +62,35 @@ sections show, and the dark/light color scheme names used by the Dark mode tile.
 
 License: MIT (see LICENSE).
 
+## Keyboard & accessibility
+
+- Delegates expose `Accessible` roles/names/descriptions; tab-focusable views and buttons
+  carry visible focus rings.
+- Start Menu: search + `↑/↓/Enter/Esc`; `Tab` to the category list, app list/grid, pinned
+  list/grid or Places list; `Enter` launches, `Menu` key opens the jump/unpin menu, `Esc`
+  goes back/closes.
+- Win11 Quick Settings: `Tab` through tiles → sliders → tray icons → footer; `Space`/`Enter`
+  toggles, slider arrow keys adjust value, `Esc` closes.
+- Magic Dock: `Left`/`Right` move the dock selection, `Enter`/`Space` launch/activate/minimize,
+  `Menu` key opens the window menu.
+
+## Testing and CI
+
+```sh
+sh scripts/test.sh     # start-menu: PlasmoidItem contract check, qmllint, qmltestrunner, package
+sh scripts/check.sh    # dock / quick-settings: qmllint, build, package check
+```
+
+`.github/workflows/ci.yml` runs the same checks on push/PR. Manual Plasma smoke tests still
+matter (synthetic input cannot fully replace a real session).
+
+## Requirements and troubleshooting
+
+- Plasma 6 / Kirigami (tested on Plasma 6.6, CachyOS).
+- After installing/upgrading: `systemctl --user restart plasma-plasmashell`.
+- QML warnings: `QT_LOGGING_RULES="qml.debug=true" journalctl --user -f -u plasma-plasmashell`.
+- Kicker crash guard: models must receive the `PlasmoidItem` root (`appletInterface: root`).
+
 ## Translations
 
 All user-visible strings use `i18n()`/`i18np()`. Regenerate the template with
