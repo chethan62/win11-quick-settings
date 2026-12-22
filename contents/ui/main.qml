@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Layouts
 import QtQuick.Controls as QQC
 import QtQuick.Templates as T
@@ -13,6 +14,12 @@ PlasmoidItem {
     id: root
 
     readonly property var cfg: Plasmoid.configuration
+    // Font/DPI-relative scale: stays 1 at default gridUnit 18, grows with font
+    // DPI/size (Qt handles display scale factor itself for logical pixels).
+    readonly property real dpiScale: Math.max(0.75, Math.min(3, Kirigami.Units.gridUnit / 18.0))
+    readonly property int tileHeightPx: Math.round(cfg.tileHeight * dpiScale)
+    readonly property int tileIconPx: Math.round(cfg.tileIconSize * dpiScale)
+    readonly property int cornerPx: Math.round(cfg.cornerRadius * dpiScale)
     readonly property string scriptPath: decodeURIComponent(
         Qt.resolvedUrl("../code/qs.sh").toString().replace(/^file:\/\//, ""))
     readonly property string trayPath: decodeURIComponent(
@@ -368,13 +375,13 @@ PlasmoidItem {
             readonly property bool pill: cfg.tileStyle === 1
             // Two-line Win11 label needs ~70 px of tile; shorter tiles keep the
             // old single-line label so nothing clips.
-            readonly property bool twoLine: !pill && !!(info.sub && String(info.sub).length > 0) && cfg.tileHeight >= 70
+            readonly property bool twoLine: !pill && !!(info.sub && String(info.sub).length > 0) && root.tileHeightPx >= 70
             readonly property color fg: info.active ? root.activeFg : Kirigami.Theme.textColor
             Layout.fillWidth: true
             Layout.preferredWidth: 10
-            Layout.preferredHeight: cfg.tileHeight
+            Layout.preferredHeight: root.tileHeightPx
             clip: true
-            radius: pill ? height / 2 : Math.min(cfg.cornerRadius, height / 2)
+            radius: pill ? height / 2 : Math.min(root.cornerPx, height / 2)
             color: {
                 if (info.active) {
                     return tma.pressed ? Qt.darker(root.accent, 1.1)
@@ -400,8 +407,8 @@ PlasmoidItem {
                 Kirigami.Icon {
                     source: tile.info.icon
                     color: tile.fg
-                    Layout.preferredWidth: cfg.tileIconSize
-                    Layout.preferredHeight: cfg.tileIconSize
+                    Layout.preferredWidth: root.tileIconPx
+                    Layout.preferredHeight: root.tileIconPx
                     Layout.alignment: tile.pill ? Qt.AlignHCenter | Qt.AlignTop : Qt.AlignLeft | Qt.AlignTop
                 }
                 Item { visible: !tile.pill; Layout.fillHeight: true }
@@ -455,13 +462,16 @@ PlasmoidItem {
             spacing: Kirigami.Units.smallSpacing
 
             Item {
-                implicitWidth: 30; implicitHeight: 30
+                implicitWidth: Math.round(30 * root.dpiScale); implicitHeight: Math.round(30 * root.dpiScale)
                 Rectangle {
                     anchors.fill: parent; radius: width / 2
                     color: Kirigami.Theme.textColor
                     opacity: sma.pressed ? 0.16 : sma.containsMouse ? 0.10 : 0
                 }
-                Kirigami.Icon { anchors.centerIn: parent; source: row.icon; width: 18; height: 18 }
+                Kirigami.Icon {
+                    anchors.centerIn: parent; source: row.icon
+                    width: Math.round(18 * root.dpiScale); height: Math.round(18 * root.dpiScale)
+                }
                 MouseArea { id: sma; anchors.fill: parent; hoverEnabled: true; onClicked: row.iconClicked() }
             }
             T.Slider {
@@ -519,7 +529,7 @@ PlasmoidItem {
             property string icon: ""
             property string tip: ""
             signal clicked()
-            implicitWidth: 30; implicitHeight: 30
+            implicitWidth: Math.round(30 * root.dpiScale); implicitHeight: Math.round(30 * root.dpiScale)
             Accessible.role: Accessible.Button
             Accessible.name: ib.tip
             Accessible.focusable: true
@@ -535,7 +545,8 @@ PlasmoidItem {
                 border.color: Kirigami.Theme.focusColor
             }
             Kirigami.Icon {
-                anchors.centerIn: parent; source: ib.icon; width: 18; height: 18
+                anchors.centerIn: parent; source: ib.icon
+                width: Math.round(18 * root.dpiScale); height: Math.round(18 * root.dpiScale)
                 scale: ibma.pressed ? 0.92 : 1
             }
             MouseArea { id: ibma; anchors.fill: parent; hoverEnabled: true; onClicked: ib.clicked() }
@@ -557,9 +568,9 @@ PlasmoidItem {
         // Fixed width: the panel sizes the applet once, so a width that grows
         // with the icons (volume/battery/arrow appear after the first refresh)
         // would center the overflow over the neighbouring applets.
-        readonly property int slot: Math.max(12, cfg.compactIconSize || 20)
+        readonly property int slot: Math.max(12, Math.round((cfg.compactIconSize || 20) * root.dpiScale))
         readonly property int arrow: Math.round(slot * 0.75)
-        readonly property int gap: 4
+        readonly property int gap: Math.max(3, Math.round(4 * root.dpiScale))
         implicitWidth: slot * 3 + arrow + gap * 3 + Kirigami.Units.smallSpacing * 2
         implicitHeight: Kirigami.Units.iconSizes.small + Kirigami.Units.smallSpacing
 
@@ -616,12 +627,20 @@ PlasmoidItem {
         focus: true
         Keys.onEscapePressed: Plasmoid.expanded = false
 
-        Layout.minimumWidth: cfg.popupWidth
-        Layout.preferredWidth: cfg.popupWidth
-        Layout.maximumWidth: cfg.popupWidth
-        Layout.minimumHeight: content.implicitHeight + pad * 2
-        Layout.preferredHeight: content.implicitHeight + pad * 2
-        Layout.maximumHeight: content.implicitHeight + pad * 2
+        readonly property int wantedW: Math.round(cfg.popupWidth * root.dpiScale)
+        readonly property int popupW: Screen.width > 0
+            ? Math.min(wantedW, Math.max(Kirigami.Units.gridUnit * 16, Screen.width - pad * 2))
+            : wantedW
+        readonly property int bodyH: content.implicitHeight
+        readonly property int popupH: Screen.height > 0
+            ? Math.min(bodyH + pad * 2, Math.max(Kirigami.Units.gridUnit * 18, Screen.height - Kirigami.Units.gridUnit))
+            : bodyH + pad * 2
+        Layout.minimumWidth: popupW
+        Layout.preferredWidth: popupW
+        Layout.maximumWidth: popupW
+        Layout.minimumHeight: popupH
+        Layout.preferredHeight: popupH
+        Layout.maximumHeight: popupH
 
         // Mica-style surface: soft top highlight fading into the dialog base.
         Rectangle {
@@ -634,13 +653,20 @@ PlasmoidItem {
             }
         }
 
-        ColumnLayout {
-            id: content
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
+        Flickable {
+            id: scroll
+            anchors.fill: parent
             anchors.margins: full.pad
-            spacing: cfg.spacing
+            clip: true
+            contentWidth: width
+            contentHeight: content.implicitHeight
+            interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+
+            ColumnLayout {
+                id: content
+                width: scroll.width
+                spacing: cfg.spacing
 
             // Toggle tiles
             GridLayout {
@@ -748,7 +774,7 @@ PlasmoidItem {
                         required property var modelData
                         width: ListView.view ? ListView.view.width : 0
                         height: Kirigami.Units.gridUnit * 1.8
-                        radius: Math.min(cfg.cornerRadius, height / 2)
+                        radius: Math.min(root.cornerPx, height / 2)
                         color: netMouse.containsMouse ? root.tileBgHover
                             : (netRow.modelData.inuse ? root.tileBg : "transparent")
                         RowLayout {
@@ -855,9 +881,10 @@ PlasmoidItem {
                     delegate:                        Rectangle {
                         id: trayIcon
                         readonly property var item: modelData
-                        readonly property int isz: Math.round(cfg.tileIconSize * 0.85)
-                        width: isz + 16; height: isz + 16
-                        radius: 6
+                        readonly property int isz: Math.round(cfg.tileIconSize * 0.85 * root.dpiScale)
+                        readonly property int pad: Math.round(8 * root.dpiScale)
+                        width: isz + pad * 2; height: isz + pad * 2
+                        radius: Math.round(6 * root.dpiScale)
                         color: tma.containsMouse ? root.tileBgHover : root.alpha(Kirigami.Theme.textColor, 0.04)
                         Accessible.role: Accessible.Button
                         Accessible.name: String(trayIcon.item.title || "")
@@ -903,7 +930,8 @@ PlasmoidItem {
                 Kirigami.Icon {
                     readonly property bool bat: root.hasBattery
                     source: bat ? root.batteryIcon : root.netIcon
-                    Layout.preferredWidth: 18; Layout.preferredHeight: 18
+                    Layout.preferredWidth: Math.round(18 * root.dpiScale)
+                    Layout.preferredHeight: Math.round(18 * root.dpiScale)
                     Layout.leftMargin: Kirigami.Units.smallSpacing
                 }
                 PC3.Label {
@@ -931,6 +959,7 @@ PlasmoidItem {
                         item.clicked.connect(() => { root.expanded = false; root.sh("logout"); });
                     }
                 }
+            }
             }
         }
 

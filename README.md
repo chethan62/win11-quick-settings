@@ -93,6 +93,13 @@ sh scripts/check.sh    # dock / quick-settings: qmllint, build, package check
 `.github/workflows/ci.yml` runs the same checks on push/PR. Manual Plasma smoke tests still
 matter (synthetic input cannot fully replace a real session).
 
+## DPI / scaling
+
+Sizes are scaled by `Kirigami.Units.gridUnit / 18` so larger font DPI scales tiles,
+icons, tray buttons and the compact cluster together; the popup width/height are
+clamped to `Screen` and the body becomes scrollable on small/high-scale screens
+(e.g. 1080p at 200%). Configuration values stay at their default-DPI meanings.
+
 ## Headphone route (laptops with broken HDA jack-detect)
 
 If the analog sink's headphone port reports `unavailable` and WirePlumber keeps
@@ -103,9 +110,11 @@ cp docs/win11-headphone.service.example ~/.config/systemd/user/win11-headphone.s
 systemctl --user daemon-reload && systemctl --user enable --now win11-headphone.service
 ```
 
-This sets the HDMI card profile off, selects `analog-output-headphones` and makes
-the analog sink the default. The widget falls back to `pactl` for volume state when
-WirePlumber has no default node metadata.
+This sets the HDMI card profile off, picks `analog-output-headphones` when jack
+detect reports the port available (falling back to speakers when the jack is
+unplugged/undetected) and makes the analog sink the default, so Pulse/PipeWire clients
+still have a valid default node. The widget also falls back to `pactl` for volume
+state when WirePlumber has no default node metadata.
 
 ## Requirements and troubleshooting
 
