@@ -68,7 +68,7 @@ PlasmoidItem {
     readonly property real volume: Number(st.vol || 0)
     readonly property bool muted: st.mute === "1"
     readonly property string volumeIcon: (muted || volume <= 0) ? "audio-volume-muted"
-        : volume < 0.34 ? "audio-volume-low" : volume < 0.67 ? "audio-volume-medium" : "audio-volume-high"
+        : "audio-headphones"
 
     // ------------------------------------------------------- do not disturb
     NotificationManager.Settings {

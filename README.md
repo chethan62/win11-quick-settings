@@ -5,7 +5,8 @@
 Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
 
 - **Panel**: wifi / volume / battery icons + overflow chevron (click = flyout, wheel
-  over the volume icon = adjust volume, 1 step = 5%).
+  over the volume icon = adjust volume, 1 step = 5%). The volume icon uses the
+  `audio-headphones` glyph (muted shows the muted speaker).
 - **Flyout**: 3x3 tiles (Wi-Fi, Bluetooth, Airplane mode, Night light, Dark mode,
   Power saver, Do not disturb, Microphone, Screenshot), brightness + volume sliders,
   app tray icons (left click = activate, right click = dbusmenu context menu),

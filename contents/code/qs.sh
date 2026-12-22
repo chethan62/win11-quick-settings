@@ -83,6 +83,7 @@ state() {
             case "$m" in *MUTED*) echo micmute=1 ;; *) echo micmute=0 ;; esac
         fi
     fi
+
 }
 
 case "$1" in
