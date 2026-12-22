@@ -93,6 +93,20 @@ sh scripts/check.sh    # dock / quick-settings: qmllint, build, package check
 `.github/workflows/ci.yml` runs the same checks on push/PR. Manual Plasma smoke tests still
 matter (synthetic input cannot fully replace a real session).
 
+## Headphone route (laptops with broken HDA jack-detect)
+
+If the analog sink's headphone port reports `unavailable` and WirePlumber keeps
+choosing HDMI, run `sh scripts/headphone-route.sh` and install the user service:
+
+```sh
+cp docs/win11-headphone.service.example ~/.config/systemd/user/win11-headphone.service
+systemctl --user daemon-reload && systemctl --user enable --now win11-headphone.service
+```
+
+This sets the HDMI card profile off, selects `analog-output-headphones` and makes
+the analog sink the default. The widget falls back to `pactl` for volume state when
+WirePlumber has no default node metadata.
+
 ## Requirements and troubleshooting
 
 - Plasma 6 / Kirigami (tested on Plasma 6.6, CachyOS).

@@ -1,0 +1,12 @@
+[Unit]
+Description=Route built-in audio to laptop headphones (Win11 Quick Settings)
+After=wireplumber.service pipewire-pulse.service
+Wants=wireplumber.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=%h/Projects/win11-quick-settings/scripts/headphone-route.sh
+
+[Install]
+WantedBy=default.target

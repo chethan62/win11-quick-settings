@@ -74,6 +74,13 @@ state() {
 
     if has wpctl; then
         v=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)
+        if [ -z "$v" ] && has pactl; then
+            pv=$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | grep -oE '[0-9]+%' | head -n1 | tr -d '%')
+            if [ -n "$pv" ]; then
+                v="Volume: $(awk "BEGIN { printf \"%.2f\", $pv / 100 }")"
+                [ "$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null)" = "Mute: yes" ] && v="$v [MUTED]"
+            fi
+        fi
         if [ -n "$v" ]; then
             echo "vol=$(echo "$v" | awk '{print $2}')"
             case "$v" in *MUTED*) echo mute=1 ;; *) echo mute=0 ;; esac
@@ -137,8 +144,20 @@ case "$1" in
             [ -n "$m" ] || continue
             busctl --user call $SB "/org/kde/ScreenBrightness/$d" $SB.Display SetBrightness iu $(( pct * m / 100 )) 1
         done ;;
-    vol) wpctl set-volume @DEFAULT_AUDIO_SINK@ "$2%" ;;
-    mute) wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle ;;
+    vol)
+        cur=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)
+        if [ -n "$cur" ]; then
+            wpctl set-volume @DEFAULT_AUDIO_SINK@ "$2%"
+        else
+            pactl set-sink-volume @DEFAULT_SINK@ "$2%" >/dev/null
+        fi ;;
+    mute)
+        cur=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)
+        if [ -n "$cur" ]; then
+            wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+        else
+            pactl set-sink-mute @DEFAULT_SINK@ toggle >/dev/null
+        fi ;;
     micmute) wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle ;;
     shot) spectacle -r ;;
     launch) setsid -f sh -c "$2" >/dev/null 2>&1 </dev/null ;;
