@@ -312,7 +312,7 @@ PlasmoidItem {
           available: st.airplanehw === "1" },
         { key: "night", label: i18n("Night light"), icon: st.night === "1" ? "redshift-status-on-symbolic" : "redshift-status-off-symbolic",
           active: st.night === "1", available: true },
-        { key: "dark", label: i18n("Dark mode"), icon: "weather-clear-night-symbolic", active: st.dark === "1", available: true },
+        { key: "dark", label: i18n("Dark mode"), icon: st.dark === "1" ? "weather-clear-night-symbolic" : "weather-clear-symbolic", active: st.dark === "1", available: true },
         { key: "saver", label: i18n("Power saver"), icon: "battery-020-symbolic", active: st.saver === "1",
           available: st.saverhw === "1" },
         { key: "dnd", label: i18n("Do not disturb"), icon: dndOn ? "notifications-disabled" : "notifications",
