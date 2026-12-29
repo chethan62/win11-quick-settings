@@ -40,6 +40,28 @@ PlasmoidItem {
     property string wifiPass: ""
     property string wifiError: ""
     property bool wifiSavedTry: false
+    property var sinks: []           // pulse sinks: { idx, name, desc, def }
+    property var streams: []         // sink-inputs: { idx, sink, app, vol, mute, icon }
+    property var sources: []         // pulse sources: { idx, name, desc, def }
+    property var recStreams: []      // source-outputs: { idx, sink, app, vol, mute, icon }
+    property bool audioOpen: false
+    property bool audioBusy: false
+    readonly property string currentSinkDesc: {
+        const s = sinks.find(x => x.def);
+        return s ? s.desc : "";
+    }
+    readonly property string currentSourceDesc: {
+        const s = sources.find(x => x.def);
+        return s ? s.desc : "";
+    }
+    readonly property string currentSinkIcon: {
+        const s = sinks.find(x => x.def);
+        return (s && s.icon) ? s.icon : "audio-card";
+    }
+    readonly property string currentSourceIcon: {
+        const s = sources.find(x => x.def);
+        return (s && s.icon) ? s.icon : "audio-input-microphone";
+    }
 
     // ------------------------------------------------------------------- look
     readonly property color accent: Kirigami.Theme.highlightColor
@@ -208,13 +230,76 @@ PlasmoidItem {
         });
     }
 
-    Timer { interval: 2500; repeat: true; running: root.expanded; triggeredOnStart: true; onTriggered: root.refresh() }
+    function refreshAudio() {
+        if (root.audioBusy) return;
+        root.audioBusy = true;
+        root.sh("audiolist", out => {
+            root.audioBusy = false;
+            const sk = [], st = [], so = [], rc = [];
+            String(out || "").split("\n").forEach(l => {
+                const f = l.split("\t");
+                if (f[0] === "sink" && f.length >= 5)
+                    sk.push({ idx: f[1], name: f[2], desc: f[3], def: f[4] === "1", icon: f[5] || "" });
+                else if (f[0] === "source" && f.length >= 5)
+                    so.push({ idx: f[1], name: f[2], desc: f[3], def: f[4] === "1", icon: f[5] || "" });
+                else if ((f[0] === "stream" || f[0] === "recstream") && f.length >= 6)
+                    (f[0] === "stream" ? st : rc).push({ idx: f[1], sink: f[2], app: f[3],
+                        vol: Number(f[4] || 0) / 100, mute: f[5] === "1", icon: f[6] || "" });
+            });
+            // Skip identical updates so open menus/slider drags aren't torn down by the poll.
+            const same = JSON.stringify([sk, st, so, rc])
+                === JSON.stringify([root.sinks, root.streams, root.sources, root.recStreams]);
+            if (same) return;
+            root.sinks = sk;
+            root.streams = st;
+            root.sources = so;
+            root.recStreams = rc;
+        });
+    }
+    function setSink(name) {
+        if (!name) return;
+        root.sh("setsink " + q(name), () => {
+            root.audioOpen = false;
+            root.refresh();
+            root.refreshAudio();
+        });
+    }
+    function moveStream(idx, name) {
+        root.sh("movesink " + q(idx) + " " + q(name), root.refreshAudio);
+    }
+    function setStreamVol(idx, v) {
+        root.sh("streamvol " + q(idx) + " " + Math.round(Math.max(0, Math.min(1, v)) * 100),
+                root.refreshAudio);
+    }
+    function toggleStreamMute(idx) {
+        root.sh("streammute " + q(idx), root.refreshAudio);
+    }
+    function setSource(name) {
+        if (!name) return;
+        root.sh("setsource " + q(name), () => {
+            root.audioOpen = false;
+            root.refresh();
+            root.refreshAudio();
+        });
+    }
+    function moveRecStream(idx, name) {
+        root.sh("movesourceoutput " + q(idx) + " " + q(name), root.refreshAudio);
+    }
+    function setRecVol(idx, v) {
+        root.sh("recvol " + q(idx) + " " + Math.round(Math.max(0, Math.min(1, v)) * 100),
+                root.refreshAudio);
+    }
+    function toggleRecMute(idx) {
+        root.sh("recmute " + q(idx), root.refreshAudio);
+    }
+
+    Timer { interval: 2500; repeat: true; running: root.expanded; triggeredOnStart: true; onTriggered: { root.refresh(); root.refreshAudio() } }
     Timer { interval: 20000; repeat: true; running: !root.expanded; triggeredOnStart: true; onTriggered: root.refresh() }
     Timer { interval: 5000; repeat: true; running: root.expanded; triggeredOnStart: true; onTriggered: root.refreshTray() }
     Component.onCompleted: refreshTray()
     onExpandedChanged: function() {
-        if (root.expanded) { refresh(); refreshTray(); }
-        else { menu = null; root.wifiOpen = false; root.wifiPendingSsid = ""; root.wifiError = ""; }
+        if (root.expanded) { refresh(); refreshTray(); refreshAudio(); }
+        else { menu = null; root.wifiOpen = false; root.wifiPendingSsid = ""; root.wifiError = ""; root.audioOpen = false; }
     }
 
     // ------------------------------------------------------------------ tiles
@@ -516,6 +601,137 @@ PlasmoidItem {
                     color: root.accent
                     border.width: 2
                     border.color: root.alpha(root.activeFg, 0.55)
+                }
+            }
+        }
+    }
+
+    Component {
+        id: deviceListComp
+        ColumnLayout {
+            id: dl
+            property var devices: []
+            property string fallbackIcon: "audio-card"
+            signal picked(string name)
+            spacing: 2
+
+            Repeater {
+                model: dl.devices
+                delegate: Rectangle {
+                    id: devRow
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Kirigami.Units.gridUnit * 1.8
+                    radius: Math.min(root.cornerPx, height / 2)
+                    color: devMouse.containsMouse ? root.tileBgHover
+                        : (devRow.modelData.def ? root.tileBg : "transparent")
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Kirigami.Units.smallSpacing * 2
+                        anchors.rightMargin: Kirigami.Units.smallSpacing * 4
+                        spacing: Kirigami.Units.smallSpacing
+                        Kirigami.Icon {
+                            source: devRow.modelData.icon || dl.fallbackIcon
+                            Layout.preferredWidth: 18; Layout.preferredHeight: 18
+                        }
+                        PC3.Label {
+                            Layout.fillWidth: true
+                            text: devRow.modelData.desc
+                            elide: Text.ElideRight
+                            font.weight: devRow.modelData.def ? Font.Medium : Font.Normal
+                        }
+                        Kirigami.Icon {
+                            visible: devRow.modelData.def
+                            source: "checkmark"
+                            Layout.preferredWidth: 14; Layout.preferredHeight: 14
+                        }
+                    }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: devRow.modelData.desc
+                        + (devRow.modelData.def ? " " + i18n("Default") : "")
+                    Accessible.focusable: true
+                    MouseArea {
+                        id: devMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: dl.picked(devRow.modelData.name)
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: streamRowComp
+        ColumnLayout {
+            id: srow
+            property var info: ({})
+            property var devices: []
+            property string deviceIcon: "audio-card"
+            property string deviceLabel: "Output"
+            property string appFallbackIcon: "audio-x-generic-symbolic"
+            property string activeIcon: "audio-volume-medium"
+            property string mutedIcon: "audio-volume-muted"
+            signal moveRequested(var idx, string deviceName)
+            signal volChanged(var idx, real v)
+            signal muteToggled(var idx)
+            readonly property var currentDevice: devices.find(x => x.idx === info.sink)
+            readonly property string currentDeviceDesc: currentDevice ? currentDevice.desc : ""
+            readonly property string currentDeviceIcon: (currentDevice && currentDevice.icon)
+                ? currentDevice.icon : deviceIcon
+            property bool pickerOpen: false
+            spacing: 2
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+                Kirigami.Icon {
+                    source: srow.info.icon !== "" ? srow.info.icon : srow.appFallbackIcon
+                    Layout.preferredWidth: 18; Layout.preferredHeight: 18
+                }
+                PC3.Label {
+                    Layout.fillWidth: true
+                    text: srow.info.app
+                    elide: Text.ElideRight
+                    font.weight: Font.Medium
+                }
+                PC3.ToolButton {
+                    icon.name: srow.currentDeviceIcon
+                    display: QQC.AbstractButton.IconOnly
+                    checked: srow.pickerOpen
+                    Accessible.name: srow.deviceLabel + ": " + srow.currentDeviceDesc
+                    QQC.ToolTip.visible: hovered && !srow.pickerOpen
+                    QQC.ToolTip.delay: 500
+                    QQC.ToolTip.text: srow.deviceLabel + ": " + srow.currentDeviceDesc
+                    onClicked: srow.pickerOpen = !srow.pickerOpen
+                }
+            }
+            Loader {
+                Layout.fillWidth: true
+                visible: srow.pickerOpen
+                sourceComponent: deviceListComp
+                onLoaded: {
+                    item.devices = Qt.binding(() => srow.devices);
+                    item.fallbackIcon = srow.deviceIcon;
+                    item.picked.connect(name => {
+                        srow.moveRequested(srow.info.idx, name);
+                        srow.pickerOpen = false;
+                    });
+                }
+            }
+            Loader {
+                Layout.fillWidth: true
+                sourceComponent: sliderRowComp
+                onLoaded: {
+                    item.icon = Qt.binding(() => srow.info.mute
+                        ? srow.mutedIcon : srow.activeIcon);
+                    item.tip = srow.info.app;
+                    item.value = Qt.binding(() => srow.info.mute ? 0 : srow.info.vol);
+                    item.iconClicked.connect(() => srow.muteToggled(srow.info.idx));
+                    item.userMoved.connect(v => {
+                        if (srow.info.mute && v > 0) srow.muteToggled(srow.info.idx);
+                        srow.volChanged(srow.info.idx, v);
+                    });
                 }
             }
         }
@@ -865,6 +1081,150 @@ PlasmoidItem {
                             }
                             root.setVolume(v);
                         });
+                    }
+                }
+            }
+
+            // Audio devices + per-app output/input mixer (KDE audio applet)
+            ColumnLayout {
+                id: audioPanel
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+                visible: cfg.showVolume && root.hasVolume && root.sinks.length > 0
+
+                PC3.ToolButton {
+                    Layout.fillWidth: true
+                    icon.name: root.currentSinkIcon
+                    text: root.currentSinkDesc || i18n("Output device")
+                    display: QQC.AbstractButton.TextBesideIcon
+                    Accessible.name: i18n("Output device: %1", root.currentSinkDesc)
+                    onClicked: {
+                        root.audioOpen = !root.audioOpen;
+                        if (root.audioOpen) root.refreshAudio();
+                    }
+                }
+                PC3.ToolButton {
+                    Layout.fillWidth: true
+                    icon.name: root.currentSourceIcon
+                    text: root.currentSourceDesc || i18n("Input device")
+                    display: QQC.AbstractButton.TextBesideIcon
+                    visible: root.sources.length > 0
+                    Accessible.name: i18n("Input device: %1", root.currentSourceDesc)
+                    onClicked: {
+                        root.audioOpen = !root.audioOpen;
+                        if (root.audioOpen) root.refreshAudio();
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: root.audioOpen
+                    spacing: 2
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+                        PC3.Label {
+                            Layout.fillWidth: true
+                            text: i18n("Audio devices")
+                            font.weight: Font.Medium
+                            elide: Text.ElideRight
+                        }
+                        PC3.ToolButton {
+                            icon.name: "window-close"
+                            text: i18n("Close")
+                            display: QQC.AbstractButton.IconOnly
+                            Accessible.name: i18n("Close audio devices")
+                            onClicked: root.audioOpen = false
+                        }
+                    }
+
+                    PC3.Label {
+                        visible: root.sinks.length > 0
+                        Layout.fillWidth: true
+                        text: i18n("Output devices")
+                        font.weight: Font.Medium
+                    }
+                    Loader {
+                        Layout.fillWidth: true
+                        visible: root.sinks.length > 0
+                        sourceComponent: deviceListComp
+                        onLoaded: {
+                            item.devices = Qt.binding(() => root.sinks);
+                            item.fallbackIcon = "audio-card";
+                            item.picked.connect(name => root.setSink(name));
+                        }
+                    }
+
+                    PC3.Label {
+                        visible: root.sources.length > 0
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        text: i18n("Input devices")
+                        font.weight: Font.Medium
+                    }
+                    Loader {
+                        Layout.fillWidth: true
+                        visible: root.sources.length > 0
+                        sourceComponent: deviceListComp
+                        onLoaded: {
+                            item.devices = Qt.binding(() => root.sources);
+                            item.fallbackIcon = "audio-input-microphone";
+                            item.picked.connect(name => root.setSource(name));
+                        }
+                    }
+
+                    PC3.Label {
+                        visible: root.streams.length > 0
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        text: i18n("Applications")
+                        font.weight: Font.Medium
+                    }
+                    Repeater {
+                        model: root.streams
+                        delegate: Loader {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            sourceComponent: streamRowComp
+                            onLoaded: {
+                                item.info = Qt.binding(() => modelData);
+                                item.devices = Qt.binding(() => root.sinks);
+                                item.deviceIcon = "audio-card";
+                                item.deviceLabel = "Output";
+                                item.moveRequested.connect((idx, n) => root.moveStream(idx, n));
+                                item.volChanged.connect((idx, v) => root.setStreamVol(idx, v));
+                                item.muteToggled.connect(idx => root.toggleStreamMute(idx));
+                            }
+                        }
+                    }
+
+                    PC3.Label {
+                        visible: root.recStreams.length > 0
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        text: i18n("Recording")
+                        font.weight: Font.Medium
+                    }
+                    Repeater {
+                        model: root.recStreams
+                        delegate: Loader {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            sourceComponent: streamRowComp
+                            onLoaded: {
+                                item.info = Qt.binding(() => modelData);
+                                item.devices = Qt.binding(() => root.sources);
+                                item.deviceIcon = "audio-input-microphone";
+                                item.deviceLabel = "Input";
+                                item.appFallbackIcon = "audio-input-microphone";
+                                item.activeIcon = "audio-input-microphone";
+                                item.mutedIcon = "microphone-sensitivity-muted-symbolic";
+                                item.moveRequested.connect((idx, n) => root.moveRecStream(idx, n));
+                                item.volChanged.connect((idx, v) => root.setRecVol(idx, v));
+                                item.muteToggled.connect(idx => root.toggleRecMute(idx));
+                            }
+                        }
                     }
                 }
             }
