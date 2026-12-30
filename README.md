@@ -28,6 +28,9 @@ Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
   passed to `nmcli`, so KDE Wallet never prompts). Clicking the **Bluetooth tile**
   expands a device picker (connected/paired first, status labels); **Scan** rescans
   and a click connects (pairing first if needed) or disconnects a connected device.
+  A bundled BlueZ pairing agent (`contents/code/bt-agent.py`, registered as default
+  agent on scan/connect) auto-confirms numeric-comparison prompts and answers
+  legacy PIN requests with `0000`, so pairing succeeds without a console prompt.
   App tray icons are ordered
   alphabetically by title, and SNI `IconPixmap` payloads are decoded to cached PNGs
   (`~/.cache/win11-quick-settings`) when an app has no themed `IconName`. The applet's own tray tooltip
