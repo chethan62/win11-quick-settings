@@ -17,6 +17,8 @@ KCM.SimpleKCM {
     property alias cfg_popupWidth: popupWidth.value
     property alias cfg_showBrightness: showBrightness.checked
     property alias cfg_showVolume: showVolume.checked
+    property alias cfg_showAudio: showAudio.checked
+    property alias cfg_showInput: showInput.checked
     property alias cfg_showMic: showMic.checked
     property alias cfg_showTray: showTray.checked
     property alias cfg_showFooter: showFooter.checked
@@ -90,6 +92,14 @@ KCM.SimpleKCM {
         QQC2.CheckBox {
             id: showMic
             text: i18n("Show microphone slider")
+        }
+        QQC2.CheckBox {
+            id: showAudio
+            text: i18n("Show audio devices and mixer")
+        }
+        QQC2.CheckBox {
+            id: showInput
+            text: i18n("Show microphone input button")
         }
         QQC2.CheckBox {
             id: showTray

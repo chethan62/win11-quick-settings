@@ -1653,10 +1653,12 @@ PlasmoidItem {
                 id: audioPanel
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
-                visible: cfg.showVolume && root.hasVolume && root.sinks.length > 0
+                visible: cfg.showVolume && cfg.showAudio && root.hasVolume
+                    && (root.sinks.length > 0 || (root.sources.length > 0 && cfg.showInput))
 
                 PC3.ToolButton {
                     Layout.fillWidth: true
+                    visible: root.sinks.length > 0
                     Accessible.name: i18n("Output device: %1", root.currentSinkDesc)
                     contentItem: RowLayout {
                         spacing: Kirigami.Units.smallSpacing
@@ -1682,7 +1684,7 @@ PlasmoidItem {
                 }
                 PC3.ToolButton {
                     Layout.fillWidth: true
-                    visible: root.sources.length > 0
+                    visible: root.sources.length > 0 && cfg.showInput
                     Accessible.name: i18n("Input device: %1", root.currentSourceDesc)
                     contentItem: RowLayout {
                         spacing: Kirigami.Units.smallSpacing

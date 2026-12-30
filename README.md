@@ -88,8 +88,9 @@ The source checkout and `releases/*.plasmoid` stay untouched; reinstall anytime 
 
 ![Configure page](docs/configure.png)
 
-Right-click the widget > **Configure Win11 Quick Settings**: icon theme (Windows 11 Fluent / KDE Breeze / Lucide), panel/tile icon sizes, tile style, tile height, columns, spacing, corner radius, popup width, which slider/tray/footer
-sections show, and the dark/light color scheme names used by the Dark mode tile.
+Right-click the widget > **Configure Win11 Quick Settings**: icon theme (Windows 11 Fluent / KDE Breeze / Lucide), panel/tile icon sizes, tile style, tile height, columns, spacing, corner radius, popup width, which slider/tray/footer/audio
+sections show (audio devices + mixer toggle, microphone input button toggle), and the
+dark/light color scheme names used by the Dark mode tile.
 
 License: MIT (see LICENSE).
 
