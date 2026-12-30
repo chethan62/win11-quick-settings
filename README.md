@@ -112,7 +112,7 @@ License: MIT (see LICENSE).
 
 ```sh
 sh scripts/test.sh     # start-menu: PlasmoidItem contract check, qmllint, qmltestrunner, package
-sh scripts/check.sh    # dock / quick-settings: qmllint, build, package check
+sh scripts/check.sh    # quick-settings: qs.sh parser fixture tests, qmllint, build, package check
 ```
 
 `.github/workflows/ci.yml` runs the same checks on push/PR. Manual Plasma smoke tests still
