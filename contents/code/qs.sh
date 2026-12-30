@@ -96,7 +96,15 @@ state() {
             case "$v" in *MUTED*) echo mute=1 ;; *) echo mute=0 ;; esac
         fi
         m=$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null)
+        if [ -z "$m" ] && has pactl; then
+            pv=$(pactl get-source-volume @DEFAULT_SOURCE@ 2>/dev/null | grep -oE '[0-9]+%' | head -n1 | tr -d '%')
+            if [ -n "$pv" ]; then
+                m="Volume: $(awk "BEGIN { printf \"%.2f\", $pv / 100 }")"
+                [ "$(pactl get-source-mute @DEFAULT_SOURCE@ 2>/dev/null)" = "Mute: yes" ] && m="$m [MUTED]"
+            fi
+        fi
         if [ -n "$m" ]; then
+            echo "micvol=$(echo "$m" | awk '{print $2}')"
             case "$m" in *MUTED*) echo micmute=1 ;; *) echo micmute=0 ;; esac
         fi
     fi
@@ -191,6 +199,13 @@ case "$1" in
             pactl set-sink-mute @DEFAULT_SINK@ toggle >/dev/null
         fi ;;
     micmute) wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle ;;
+    micvol)
+        cur=$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null)
+        if [ -n "$cur" ]; then
+            wpctl set-volume @DEFAULT_AUDIO_SOURCE@ "$2%"
+        else
+            pactl set-source-volume @DEFAULT_SOURCE@ "$2%" >/dev/null
+        fi ;;
     audiolist)
         def=$(pactl get-default-sink 2>/dev/null)
         pactl list sinks 2>/dev/null | awk -v def="$def" '

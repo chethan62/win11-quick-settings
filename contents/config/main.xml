@@ -13,6 +13,7 @@
     <entry name="popupWidth" type="Int"><default>380</default></entry>
     <entry name="showBrightness" type="Bool"><default>true</default></entry>
     <entry name="showVolume" type="Bool"><default>true</default></entry>
+    <entry name="showMic" type="Bool"><default>true</default></entry>
     <entry name="showTray" type="Bool"><default>true</default></entry>
     <entry name="showFooter" type="Bool"><default>true</default></entry>
     <entry name="darkScheme" type="String"><default>BreezeDark</default></entry>

@@ -111,6 +111,10 @@ PlasmoidItem {
         const s = sinks.find(x => x.def);
         return (s && s.icon === "audio-headphones") ? "headphones" : "volume";
     }
+    readonly property bool hasMic: st.micvol !== undefined && st.micmute !== undefined
+    readonly property real micVolume: Number(st.micvol || 0)
+    readonly property bool micMuted: st.micmute === "1"
+    readonly property string micIcon: (micMuted || micVolume <= 0) ? "mic-off" : "mic"
     function deviceGlyph(breeze) {
         if (breeze === "audio-headphones") return "headphones";
         if (breeze === "video-display") return "tv";
@@ -478,6 +482,13 @@ PlasmoidItem {
         sh("brightness " + Math.round(v * 100));
     }
     function toggleMute() { sh("mute", refresh); }
+    function toggleMicMute() { sh("micmute", refresh); }
+    function setMicVolume(v) {
+        if (!isFinite(v)) return;
+        v = Math.max(0, Math.min(1, v));
+        hold("micvol", v.toFixed(2));
+        sh("micvol " + Math.round(v * 100), () => root.refresh());
+    }
 
     function activateTray(it, button, x, y) {
         if (button === Qt.RightButton) { openMenu(it); return; }
@@ -1271,7 +1282,7 @@ PlasmoidItem {
                 Layout.fillWidth: true
                 Layout.topMargin: Kirigami.Units.smallSpacing
                 spacing: Kirigami.Units.smallSpacing
-                visible: brightRow.visible || volRow.visible
+                visible: brightRow.visible || volRow.visible || micRow.visible
 
                 Loader {
                     id: brightRow
@@ -1306,6 +1317,26 @@ PlasmoidItem {
                                 root.sh("mute", root.refresh);
                             }
                             root.setVolume(v);
+                        });
+                    }
+                }
+                Loader {
+                    id: micRow
+                    Layout.fillWidth: true
+                    active: cfg.showVolume && cfg.showMic && root.hasMic
+                    visible: active
+                    sourceComponent: sliderRowComp
+                    onLoaded: {
+                        item.icon = Qt.binding(() => root.micIcon);
+                        item.tip = i18n("Microphone");
+                        item.value = Qt.binding(() => root.micMuted ? 0 : root.micVolume);
+                        item.iconClicked.connect(() => root.toggleMicMute());
+                        item.userMoved.connect(v => {
+                            if (root.micMuted && v > 0) {
+                                root.hold("micmute", "0");
+                                root.sh("micmute", root.refresh);
+                            }
+                            root.setMicVolume(v);
                         });
                     }
                 }
