@@ -9,7 +9,8 @@ Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
   speaker glyph (muted shows the muted speaker; headphones devices show headphones).
 - **Flyout**: 3x3 tiles (Wi-Fi, Bluetooth, Airplane mode, Night light, Dark mode,
   Power saver, Do not disturb, Microphone, Screenshot), brightness, volume and
-  microphone-gain sliders (click a slider icon to mute),
+  microphone-gain sliders (click a slider icon to mute), power-mode picker on the
+  **Power saver** tile (performance / balanced / power-saver),
   app tray icons (left click = activate, right click = dbusmenu context menu),
   battery footer with System Settings / Power buttons; hover tooltips on tiles,
   sliders (live %) and tray icons. Dragging the volume slider while muted
@@ -28,7 +29,8 @@ Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
   connect directly and secured ones show an inline password prompt (the password is
   passed to `nmcli`, so KDE Wallet never prompts); clicking the connected network
   disconnects it, and saved profiles not in range are listed as **Saved** (click
-  connects via the stored profile, no wallet prompt). Clicking the **Bluetooth tile**
+  connects via the stored profile, no wallet prompt); the × button on known networks
+  asks before forgetting the saved profile. Clicking the **Bluetooth tile**
   expands a device picker (connected/paired first, status labels); **Scan** rescans
   and a click connects (pairing first if needed) or disconnects a connected device.
   A bundled BlueZ pairing agent (`contents/code/bt-agent.py`, registered as default

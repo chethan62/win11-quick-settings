@@ -39,12 +39,16 @@ PlasmoidItem {
     property string wifiPendingSsid: ""
     property string wifiPass: ""
     property string wifiError: ""
+    property string wifiForgetSsid: ""
     property bool wifiSavedTry: false
     property var btDevices: []       // bluetoothctl devices: { addr, name, conn, paired }
     property bool btOpen: false
     property bool btBusy: false
     property bool btScanning: false
     property string btError: ""
+    property var profiles: []        // powerprofilesctl: [{ name, active }]
+    property bool powerOpen: false
+    property bool powerBusy: false
     property var sinks: []           // pulse sinks: { idx, name, desc, def }
     property var streams: []         // sink-inputs: { idx, sink, app, vol, mute, icon }
     property var sources: []         // pulse sources: { idx, name, desc, def }
@@ -215,15 +219,20 @@ PlasmoidItem {
                 a.push({ inuse: f[0] === "1", signal: Number(f[1] || 0),
                          secured: f[2] !== "", saved: false, ssid: f.slice(3).join("\t") });
             });
-            // Saved profiles not currently in range: connect via the stored
-            // profile (non-interactive; no KDE Wallet prompt).
+            // Saved profiles: mark known networks and list ones out of range
+            // (connect uses the stored profile; non-interactive, no KDE Wallet prompt).
             const seen = new Set(a.map(x => x.ssid));
             sh("wifisaved", sout => {
                 root.wifiBusy = false;
+                const names = new Set();
                 String(sout || "").split("\n").forEach(line => {
                     const ssid = line.trim().replace(/\\:/g, ":");
-                    if (!ssid || seen.has(ssid)) return;
-                    a.push({ inuse: false, signal: 0, secured: true, saved: true, ssid: ssid });
+                    if (ssid) names.add(ssid);
+                });
+                a.forEach(x => { x.known = names.has(x.ssid) || x.inuse; });
+                names.forEach(ssid => {
+                    if (!seen.has(ssid))
+                        a.push({ inuse: false, signal: 0, secured: true, saved: true, known: true, ssid: ssid });
                 });
                 a.sort((x, y) => (Number(y.inuse) - Number(x.inuse))
                     || (Number(x.saved) - Number(y.saved)) || (y.signal - x.signal));
@@ -263,6 +272,17 @@ PlasmoidItem {
                 root.refreshWifi();
             });
         }
+    }
+
+    function forgetWifi() {
+        const ssid = root.wifiForgetSsid;
+        if (!ssid) return;
+        root.sh("wififorget " + q(ssid), (out, code) => {
+            if (code !== 0) root.wifiError = i18n("Could not forget %1", ssid);
+            root.wifiForgetSsid = "";
+            root.refresh();
+            root.refreshWifi();
+        });
     }
 
     function submitWifiPassword() {
@@ -307,6 +327,35 @@ PlasmoidItem {
             root.refreshBt();
         });
     }
+    function refreshProfiles() {
+        if (root.powerBusy) return;
+        root.powerBusy = true;
+        root.sh("profiles", out => {
+            root.powerBusy = false;
+            const a = [];
+            String(out || "").split("\n").forEach(line => {
+                const f = line.split("\t");
+                if (f.length < 2 || !f[0]) return;
+                a.push({ name: f[0], active: f[1] === "1" });
+            });
+            if (JSON.stringify(a) !== JSON.stringify(root.profiles)) root.profiles = a;
+        });
+    }
+    function profileLabel(n) {
+        return String(n || "").split("-").map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
+    }
+    function profileGlyph(n) {
+        return n === "power-saver" ? "battery-saver" : n === "performance" ? "battery-charging" : "battery-mid";
+    }
+    function setProfile(name) {
+        if (!name) return;
+        root.sh("profile " + q(name), () => {
+            root.refresh();
+            root.refreshProfiles();
+            root.powerOpen = false;
+        });
+    }
+
     function connectBt(d) {
         if (!d || !d.addr) return;
         root.btError = "";
@@ -391,7 +440,9 @@ PlasmoidItem {
     onExpandedChanged: function() {
         if (root.expanded) { refresh(); refreshTray(); refreshAudio(); }
         else { menu = null; root.wifiOpen = false; root.wifiPendingSsid = ""; root.wifiError = "";
-            root.btOpen = false; root.btError = ""; root.btScanning = false; root.audioOpen = false; }
+            root.wifiForgetSsid = "";
+            root.btOpen = false; root.btError = ""; root.btScanning = false;
+            root.powerOpen = false; root.audioOpen = false; }
     }
 
     // ------------------------------------------------------------------ tiles
@@ -420,7 +471,7 @@ PlasmoidItem {
             const on = st.wifi === "1";
             if (on) {
                 root.wifiOpen = !root.wifiOpen;
-                if (root.wifiOpen) { root.btOpen = false; root.refreshWifi(); }
+                if (root.wifiOpen) { root.btOpen = false; root.powerOpen = false; root.refreshWifi(); }
             } else {
                 hold("wifi", "1");
                 sh("wifi on", () => {
@@ -436,7 +487,7 @@ PlasmoidItem {
             const on = st.bt === "1";
             if (on) {
                 root.btOpen = !root.btOpen;
-                if (root.btOpen) { root.wifiOpen = false; root.startBtScan(); }
+                if (root.btOpen) { root.wifiOpen = false; root.powerOpen = false; root.startBtScan(); }
                 else root.btError = "";
             } else {
                 hold("bt", "1");
@@ -468,9 +519,12 @@ PlasmoidItem {
             break;
         }
         case "saver": {
-            const on = st.saver === "1";
-            hold("saver", on ? "0" : "1");
-            sh("saver " + (on ? "off" : "on"), refresh);
+            root.powerOpen = !root.powerOpen;
+            if (root.powerOpen) {
+                root.wifiOpen = false;
+                root.btOpen = false;
+                root.refreshProfiles();
+            }
             break;
         }
         case "dnd": toggleDnd(); break;
@@ -1119,6 +1173,30 @@ PlasmoidItem {
                         }
                     }
                 }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+                    visible: root.wifiForgetSsid !== ""
+                    PC3.Label {
+                        Layout.fillWidth: true
+                        text: i18n("Forget %1?", root.wifiForgetSsid)
+                        elide: Text.ElideRight
+                        font.weight: Font.Medium
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+                        PC3.Button {
+                            text: i18n("Forget")
+                            Accessible.name: i18n("Forget %1", root.wifiForgetSsid)
+                            onClicked: root.forgetWifi()
+                        }
+                        PC3.Button {
+                            text: i18n("Cancel")
+                            onClicked: root.wifiForgetSsid = ""
+                        }
+                    }
+                }
                 PC3.Label {
                     visible: root.wifiError !== ""
                     Layout.fillWidth: true
@@ -1144,10 +1222,21 @@ PlasmoidItem {
                         radius: Math.min(root.cornerPx, height / 2)
                         color: netMouse.containsMouse ? root.tileBgHover
                             : (netRow.modelData.inuse ? root.tileBg : "transparent")
+                        Accessible.role: Accessible.Button
+                        Accessible.name: netRow.modelData.ssid
+                            + (netRow.modelData.inuse ? " " + i18n("Connected") : netRow.modelData.saved ? " " + i18n("Saved") : "")
+                        Accessible.focusable: true
+                        MouseArea {
+                            id: netMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: root.connectWifi(netRow.modelData)
+                        }
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: Kirigami.Units.smallSpacing * 2
-                            anchors.rightMargin: Kirigami.Units.smallSpacing * 4
+                            // keep the forget button clear of the ListView scrollbar overlay
+                            anchors.rightMargin: Kirigami.Units.smallSpacing * 2 + 12
                             spacing: Kirigami.Units.smallSpacing
                             GlyphIcon {
                                 source: netRow.modelData.signal >= 75 ? "wifi-100"
@@ -1174,18 +1263,35 @@ PlasmoidItem {
                                 Layout.preferredWidth: 14; Layout.preferredHeight: 14
                                 opacity: 0.75
                             }
+                            Item {
+                                id: forgetBtn
+                                visible: netRow.modelData.known || netRow.modelData.inuse
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.Button
+                                Accessible.name: i18n("Forget %1", netRow.modelData.ssid)
+                                Accessible.focusable: true
+                                Layout.preferredWidth: 22; Layout.preferredHeight: 22
+                                Keys.onSpacePressed: root.wifiForgetSsid = netRow.modelData.ssid
+                                Keys.onReturnPressed: root.wifiForgetSsid = netRow.modelData.ssid
+                                Rectangle {
+                                    anchors.fill: parent; radius: 4
+                                    color: Kirigami.Theme.textColor
+                                    opacity: forgetMouse.containsMouse ? 0.12 : 0
+                                    border.width: forgetBtn.activeFocus ? 1 : 0
+                                    border.color: Kirigami.Theme.focusColor
+                                }
+                                GlyphIcon {
+                                    anchors.centerIn: parent; source: "close"; iconTheme: cfg.iconTheme
+                                    width: 14; height: 14; opacity: 0.8
+                                }
+                                MouseArea {
+                                    id: forgetMouse
+                                    anchors.fill: parent; hoverEnabled: true
+                                    onClicked: root.wifiForgetSsid = netRow.modelData.ssid
+                                }
+                            }
                         }
-                        Accessible.role: Accessible.Button
-                        Accessible.name: netRow.modelData.ssid
-                            + (netRow.modelData.inuse ? " " + i18n("Connected") : netRow.modelData.saved ? " " + i18n("Saved") : "")
-                        Accessible.focusable: true
-                        MouseArea {
-                            id: netMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onClicked: root.connectWifi(netRow.modelData)
-                        }
-                        QQC.ToolTip.visible: netMouse.containsMouse
+                        QQC.ToolTip.visible: netMouse.containsMouse && !forgetMouse.containsMouse
                         QQC.ToolTip.delay: 600
                         QQC.ToolTip.text: netRow.modelData.inuse ? i18n("Click to disconnect")
                             : netRow.modelData.saved ? i18n("Connect using saved profile")
@@ -1307,6 +1413,83 @@ PlasmoidItem {
                     visible: root.btDevices.length === 0
                     text: root.btScanning ? i18n("Scanning…") : i18n("No Bluetooth devices found")
                     opacity: 0.75
+                }
+            }
+
+            // Power mode picker (expanded from the Power saver tile)
+            ColumnLayout {
+                id: powerPanel
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+                visible: root.powerOpen && root.st.saverhw === "1" && root.profiles.length > 0
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+                    PC3.Label {
+                        Layout.fillWidth: true
+                        text: i18n("Power mode")
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                    }
+                    PC3.ToolButton {
+                        text: i18n("Close")
+                        icon.name: "window-close"
+                        display: QQC.AbstractButton.IconOnly
+                        Accessible.name: i18n("Close power modes")
+                        onClicked: root.powerOpen = false
+                    }
+                }
+                Repeater {
+                    model: root.profiles
+                    delegate: Rectangle {
+                        id: profRow
+                        required property var modelData
+                        activeFocusOnTab: true
+                        Keys.onSpacePressed: root.setProfile(profRow.modelData.name)
+                        Keys.onReturnPressed: root.setProfile(profRow.modelData.name)
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Kirigami.Units.gridUnit * 1.8
+                        radius: Math.min(root.cornerPx, height / 2)
+                        border.width: profRow.activeFocus ? 2 : 0
+                        border.color: Kirigami.Theme.focusColor
+                        color: profMouse.containsMouse ? root.tileBgHover
+                            : (profRow.modelData.active ? root.tileBg : "transparent")
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Kirigami.Units.smallSpacing * 2
+                            anchors.rightMargin: Kirigami.Units.smallSpacing * 4
+                            spacing: Kirigami.Units.smallSpacing
+                            GlyphIcon {
+                                source: root.profileGlyph(profRow.modelData.name)
+                                iconTheme: cfg.iconTheme
+                                Layout.preferredWidth: 18; Layout.preferredHeight: 18
+                            }
+                            PC3.Label {
+                                Layout.fillWidth: true
+                                text: root.profileLabel(profRow.modelData.name)
+                                elide: Text.ElideRight
+                                font.weight: profRow.modelData.active ? Font.Medium : Font.Normal
+                            }
+                            GlyphIcon {
+                                visible: profRow.modelData.active
+                                source: "check"
+                                iconTheme: cfg.iconTheme
+                                Layout.preferredWidth: 14; Layout.preferredHeight: 14
+                            }
+                        }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: root.profileLabel(profRow.modelData.name)
+                            + (profRow.modelData.active ? " " + i18n("Active") : "")
+                        Accessible.focusable: true
+                        Accessible.focused: profRow.activeFocus
+                        MouseArea {
+                            id: profMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: { profRow.forceActiveFocus(); root.setProfile(profRow.modelData.name); }
+                        }
+                    }
                 }
             }
 

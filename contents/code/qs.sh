@@ -126,10 +126,11 @@ case "$1" in
     wifidisconnect) nmcli connection down id "$2" >/dev/null 2>&1 ;;
     wifisaved)
         if has nmcli; then
-            nmcli -t -f NAME,TYPE,ACTIVE connection show 2>/dev/null \
-                | awk -F: '$2 == "802-11-wireless" && $3 != "yes" { print $1 }'
+            nmcli -t -f NAME,TYPE connection show 2>/dev/null \
+                | awk -F: '$2 == "802-11-wireless" { print $1 }'
         fi ;;
     wifisavedconnect) nmcli -w 20 connection up id "$2" >/dev/null 2>&1 ;;
+    wififorget) nmcli connection delete id "$2" >/dev/null 2>&1 ;;
     wificonnect)
         ssid="$2"; pass="$3"
         if [ -n "$pass" ]; then
@@ -184,6 +185,18 @@ case "$1" in
     scheme) plasma-apply-colorscheme "$2" ;;
     saver)
         if [ "$2" = on ]; then powerprofilesctl set power-saver; else powerprofilesctl set balanced; fi ;;
+    profiles)
+        if has powerprofilesctl; then
+            powerprofilesctl list 2>/dev/null | awk '
+                /^[ *]+[a-z-]+:$/ {
+                    line = $0
+                    act = (line ~ /^\*/) ? 1 : 0
+                    sub(/^[ *]+/, "", line)
+                    sub(/:$/, "", line)
+                    print line "\t" act
+                }' 
+        fi ;;
+    profile) powerprofilesctl set "$2" >/dev/null 2>&1 ;;
     brightness)
         pct=$2
         for d in $(displays); do
