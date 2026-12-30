@@ -108,6 +108,14 @@ License: MIT (see LICENSE).
 - Magic Dock: `Left`/`Right` move the dock selection, `Enter`/`Space` launch/activate/minimize,
   `Menu` key opens the window menu.
 
+## Code layout
+
+- `contents/ui/`: `main.qml` (layout, tiles, tray, footer, wiring) plus
+  `WifiPanel.qml`, `BtPanel.qml`, `PowerPanel.qml`, `ShotPanel.qml`,
+  `AudioPanel.qml`, `SliderRow.qml`, `GlyphIcon.qml`, `configAppearance.qml`.
+- `contents/code/`: `qs.sh` (dispatcher over `lib/audio.sh`, `lib/bt.sh`,
+  `lib/power.sh`, `lib/system.sh`, `lib/wifi.sh`), `bt-agent.py`, `tray.py`.
+
 ## Testing and CI
 
 ```sh
