@@ -112,7 +112,8 @@ License: MIT (see LICENSE).
 
 - `contents/ui/`: `main.qml` (layout, tiles, tray, footer, wiring) plus
   `WifiPanel.qml`, `BtPanel.qml`, `PowerPanel.qml`, `ShotPanel.qml`,
-  `AudioPanel.qml`, `SliderRow.qml`, `GlyphIcon.qml`, `configAppearance.qml`.
+  `AudioPanel.qml`, `TileGrid.qml`, `TrayRow.qml`, `FooterBar.qml`, `IconButton.qml`,
+  `SliderRow.qml`, `GlyphIcon.qml`, `configAppearance.qml`.
 - `contents/code/`: `qs.sh` (dispatcher over `lib/audio.sh`, `lib/bt.sh`,
   `lib/power.sh`, `lib/system.sh`, `lib/wifi.sh`), `bt-agent.py`, `tray.py`.
 

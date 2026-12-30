@@ -624,100 +624,6 @@ PlasmoidItem {
 
     // --------------------------------------------------------------- tile view
     Component {
-        id: tileComp
-        Rectangle {
-            id: tile
-            readonly property var info: modelData
-
-            Accessible.role: Accessible.Button
-            Accessible.name: tile.info.label + (tile.info.sub ? " · " + tile.info.sub : "")
-            Accessible.checkable: true
-            Accessible.checked: tile.info.active === true
-            Accessible.focusable: true
-            Accessible.focused: tile.activeFocus
-            activeFocusOnTab: true
-            Keys.onSpacePressed: root.act(tile.info.key)
-            Keys.onReturnPressed: root.act(tile.info.key)
-            Keys.onEnterPressed: root.act(tile.info.key)
-            readonly property bool pill: cfg.tileStyle === 1
-            // Two-line Win11 label needs ~70 px of tile; shorter tiles keep the
-            // old single-line label so nothing clips.
-            readonly property bool twoLine: !pill && !!(info.sub && String(info.sub).length > 0) && root.tileHeightPx >= 70
-            readonly property color fg: info.active ? root.activeFg : Kirigami.Theme.textColor
-            Layout.fillWidth: true
-            Layout.preferredWidth: 10
-            Layout.preferredHeight: root.tileHeightPx
-            clip: true
-            radius: pill ? height / 2 : Math.min(root.cornerPx, height / 2)
-            color: {
-                if (info.active) {
-                    return tma.pressed ? Qt.darker(root.accent, 1.1)
-                        : tma.containsMouse ? root.activeBgHover : root.activeBg;
-                }
-                return tma.pressed ? root.tileBgPress
-                    : tma.containsMouse ? root.tileBgHover : root.tileBg;
-            }
-            border.width: tile.activeFocus ? 2 : 1
-            border.color: tile.activeFocus ? Kirigami.Theme.focusColor : (info.active
-                ? root.alpha(root.activeFg, tma.containsMouse ? 0.34 : 0.16)
-                : root.alpha(Kirigami.Theme.textColor, tma.containsMouse ? 0.18 : 0.12))
-            scale: tma.pressed ? 0.975 : 1
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.leftMargin: tile.pill ? 8 : 9
-                anchors.rightMargin: tile.pill ? 8 : 9
-                anchors.topMargin: tile.pill ? 8 : (tile.twoLine ? 8 : 9)
-                anchors.bottomMargin: tile.pill ? 8 : (tile.twoLine ? 7 : 9)
-                spacing: (tile.pill || tile.twoLine) ? 0 : 2
-
-                GlyphIcon {
-                    source: tile.info.icon
-                    iconTheme: cfg.iconTheme
-                    color: tile.fg
-                    Layout.preferredWidth: root.tileIconPx
-                    Layout.preferredHeight: root.tileIconPx
-                    Layout.alignment: tile.pill ? Qt.AlignHCenter | Qt.AlignTop : Qt.AlignLeft | Qt.AlignTop
-                }
-                Item { visible: !tile.pill; Layout.fillHeight: true }
-                PC3.Label {
-                    // Win11 tiles put the app name on line 1 and the detail on line 2;
-                    // short tiles fall back to one line (Wi-Fi shows the SSID).
-                    text: tile.twoLine ? tile.info.label
-                        : (tile.info.key === "wifi" && tile.info.sub ? tile.info.sub : tile.info.label)
-                    color: tile.fg
-                    font.pointSize: Kirigami.Theme.smallFont.pointSize
-                    font.weight: tile.twoLine ? Font.Medium : Font.Normal
-                    elide: Text.ElideRight
-                    horizontalAlignment: tile.pill ? Text.AlignHCenter : Text.AlignLeft
-                    Layout.fillWidth: true
-                    Layout.alignment: tile.pill ? Qt.AlignHCenter | Qt.AlignVCenter : Qt.AlignLeft | Qt.AlignBottom
-                }
-                PC3.Label {
-                    visible: tile.twoLine
-                    text: tile.info.sub ?? ""
-                    color: tile.fg
-                    opacity: 0.7
-                    font.pointSize: Math.max(7, Kirigami.Theme.smallFont.pointSize - 1)
-                    elide: Text.ElideRight
-                    horizontalAlignment: Text.AlignLeft
-                    Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignLeft | Qt.AlignBottom
-                }
-            }
-            MouseArea {
-                id: tma
-                anchors.fill: parent
-                hoverEnabled: true
-                onClicked: root.act(tile.info.key)
-            }
-            QQC.ToolTip.visible: tma.containsMouse && !tma.pressed
-            QQC.ToolTip.delay: 700
-            QQC.ToolTip.text: tile.info.sub ? tile.info.label + " · " + tile.info.sub : tile.info.label
-        }
-    }
-
-    Component {
         id: sliderRowComp
         SliderRow { applet: root }
     }
@@ -725,40 +631,6 @@ PlasmoidItem {
 
 
     // ----------------------------------------------------------------- footer
-    Component {
-        id: iconBtnComp
-        Item {
-            id: ib
-            property string icon: ""
-            property string tip: ""
-            signal clicked()
-            implicitWidth: Math.round(30 * root.dpiScale); implicitHeight: Math.round(30 * root.dpiScale)
-            Accessible.role: Accessible.Button
-            Accessible.name: ib.tip
-            Accessible.focusable: true
-            Accessible.focused: ib.activeFocus
-            activeFocusOnTab: true
-            Keys.onSpacePressed: ib.clicked()
-            Keys.onReturnPressed: ib.clicked()
-            Rectangle {
-                anchors.fill: parent; anchors.margins: 1; radius: 6
-                color: Kirigami.Theme.textColor
-                opacity: ibma.pressed ? 0.16 : ibma.containsMouse ? 0.10 : 0
-                border.width: ib.activeFocus ? 2 : 0
-                border.color: Kirigami.Theme.focusColor
-            }
-            GlyphIcon {
-                anchors.centerIn: parent; source: ib.icon; iconTheme: cfg.iconTheme
-                width: Math.round(18 * root.dpiScale); height: Math.round(18 * root.dpiScale)
-                scale: ibma.pressed ? 0.92 : 1
-            }
-            MouseArea { id: ibma; anchors.fill: parent; hoverEnabled: true; onClicked: ib.clicked() }
-            QQC.ToolTip.visible: ibma.containsMouse && ib.tip !== ""
-            QQC.ToolTip.delay: 500
-            QQC.ToolTip.text: ib.tip
-        }
-    }
-
     // --------------------------------------------------- compact representation
     compactRepresentation: MouseArea {
         id: compact
@@ -873,17 +745,7 @@ PlasmoidItem {
                 width: scroll.width
                 spacing: cfg.spacing
 
-            // Toggle tiles
-            GridLayout {
-                Layout.fillWidth: true
-                columns: Math.max(1, cfg.columns)
-                columnSpacing: cfg.spacing
-                rowSpacing: cfg.spacing
-                Repeater {
-                    model: root.tiles
-                    delegate: tileComp
-                }
-            }
+            TileGrid { applet: root }
 
             // Wi-Fi network picker (expanded from the Wi-Fi tile)
             WifiPanel {
@@ -981,98 +843,9 @@ PlasmoidItem {
                 applet: root
             }
 
-            // App tray icons
-            Flow {
-                Layout.fillWidth: true
-                Layout.preferredHeight: childrenRect.height
-                spacing: 4
-                visible: cfg.showTray && root.trayItems.length > 0
+            TrayRow { applet: root }
 
-                Repeater {
-                    model: root.trayItems
-                    delegate:                        Rectangle {
-                        id: trayIcon
-                        readonly property var item: modelData
-                        readonly property int isz: Math.round(cfg.tileIconSize * 0.85 * root.dpiScale)
-                        readonly property int pad: Math.round(8 * root.dpiScale)
-                        width: isz + pad * 2; height: isz + pad * 2
-                        radius: Math.round(6 * root.dpiScale)
-                        color: tma.containsMouse ? root.tileBgHover : root.alpha(Kirigami.Theme.textColor, 0.04)
-                        Accessible.role: Accessible.Button
-                        Accessible.name: String(trayIcon.item.title || "")
-                        Accessible.focusable: true
-                        Accessible.focused: trayIcon.activeFocus
-                        activeFocusOnTab: true
-                        Keys.onSpacePressed: root.activateTray(trayIcon.item, Qt.LeftButton, 0, 0)
-                        Keys.onReturnPressed: root.activateTray(trayIcon.item, Qt.LeftButton, 0, 0)
-                        border.width: trayIcon.activeFocus ? 2 : 0
-                        border.color: Kirigami.Theme.focusColor
-                        Kirigami.Icon {
-                            anchors.centerIn: parent
-                            source: String(trayIcon.item.icon).charAt(0) === "/" ? "file://" + trayIcon.item.icon : trayIcon.item.icon
-                            width: trayIcon.isz; height: trayIcon.isz
-                        }
-                        MouseArea {
-                            id: tma
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            onClicked: mouse => root.activateTray(trayIcon.item, mouse.button, 0, 0)
-                        }
-                        QQC.ToolTip.visible: tma.containsMouse && String(trayIcon.item.title || "") !== ""
-                        QQC.ToolTip.delay: 600
-                        QQC.ToolTip.text: trayIcon.item.title || ""
-                    }
-                }
-            }
-
-            // Footer
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 1
-                visible: cfg.showFooter
-                color: Kirigami.Theme.textColor
-                opacity: 0.08
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                visible: cfg.showFooter
-                spacing: Kirigami.Units.smallSpacing
-
-                GlyphIcon {
-                    readonly property bool bat: root.hasBattery
-                    source: bat ? root.batteryIcon : root.netIcon
-                    iconTheme: cfg.iconTheme
-                    Layout.preferredWidth: Math.round(18 * root.dpiScale)
-                    Layout.preferredHeight: Math.round(18 * root.dpiScale)
-                    Layout.leftMargin: Kirigami.Units.smallSpacing
-                }
-                PC3.Label {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    opacity: 0.85
-                    font.weight: Font.Medium
-                    text: root.hasBattery
-                        ? root.st.bat + "%" + (root.st.charging === "1" ? "  ·  " + i18n("Charging") : "")
-                        : (root.netName || i18n("Not connected"))
-                }
-                Loader {
-                    sourceComponent: iconBtnComp
-                    onLoaded: {
-                        item.icon = "settings";
-                        item.tip = i18n("System Settings");
-                        item.clicked.connect(() => { root.expanded = false; root.sh("launch systemsettings"); });
-                    }
-                }
-                Loader {
-                    sourceComponent: iconBtnComp
-                    onLoaded: {
-                        item.icon = "power";
-                        item.tip = i18n("Power");
-                        item.clicked.connect(() => { root.expanded = false; root.sh("logout"); });
-                    }
-                }
-            }
+            FooterBar { applet: root }
             }
         }
 
@@ -1096,13 +869,11 @@ PlasmoidItem {
                     Layout.fillWidth: true
                     spacing: 4
                     visible: root.menu !== null && root.menu.stack.length > 0
-                    Loader {
-                        sourceComponent: iconBtnComp
-                        onLoaded: {
-                            item.icon = "chevron-left";
-                            item.tip = i18n("Back");
-                            item.clicked.connect(() => root.menuBack());
-                        }
+                    IconButton {
+                        applet: root
+                        icon: "chevron-left"
+                        tip: i18n("Back")
+                        onClicked: root.menuBack()
                     }
                     PC3.Label {
                         Layout.fillWidth: true
