@@ -310,6 +310,8 @@ case "$1" in
                 | while read -r i; do pactl move-sink-input "$i" "$2" >/dev/null 2>&1; done
         fi ;;
     movesink) pactl move-sink-input "$2" "$3" >/dev/null 2>&1 ;;
+    moveall) pactl list sink-inputs short 2>/dev/null | awk '{ print $1 }' \
+        | while read -r i; do pactl move-sink-input "$i" "$2" >/dev/null 2>&1; done ;;
     streamvol) pactl set-sink-input-volume "$2" "${3}%" >/dev/null 2>&1 ;;
     streammute) pactl set-sink-input-mute "$2" toggle >/dev/null 2>&1 ;;
     setsource)

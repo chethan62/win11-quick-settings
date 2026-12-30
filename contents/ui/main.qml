@@ -407,6 +407,11 @@ PlasmoidItem {
     function moveStream(idx, name) {
         root.sh("movesink " + q(idx) + " " + q(name), root.refreshAudio);
     }
+    function moveAllApps() {
+        const s = root.sinks.find(x => x.def) || root.sinks[0];
+        if (!s) return;
+        root.sh("moveall " + q(s.idx), root.refreshAudio);
+    }
     function setStreamVol(idx, v) {
         root.sh("streamvol " + q(idx) + " " + Math.round(Math.max(0, Math.min(1, v)) * 100),
                 root.refreshAudio);
@@ -1675,12 +1680,22 @@ PlasmoidItem {
                         }
                     }
 
-                    PC3.Label {
-                        visible: root.streams.length > 0
+                    RowLayout {
                         Layout.fillWidth: true
                         Layout.topMargin: Kirigami.Units.smallSpacing
-                        text: i18n("Applications")
-                        font.weight: Font.Medium
+                        visible: root.streams.length > 0
+                        spacing: Kirigami.Units.smallSpacing
+                        PC3.Label {
+                            Layout.fillWidth: true
+                            text: i18n("Applications")
+                            font.weight: Font.Medium
+                        }
+                        PC3.ToolButton {
+                            text: i18n("Move all")
+                            Accessible.name: i18n("Move all applications to default output")
+                            display: QQC.AbstractButton.TextOnly
+                            onClicked: root.moveAllApps()
+                        }
                     }
                     Repeater {
                         model: root.streams

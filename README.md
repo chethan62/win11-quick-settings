@@ -19,7 +19,8 @@ Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
   output or microphone (streams on the old default follow it), plus per-application
   rows with mute, volume slider and an output-device menu (applications) or
   input-device menu (recording apps), with device and app icons and tooltips
-  naming the current device (full device names in tooltips when labels truncate).
+  naming the current device (full device names in tooltips when labels truncate);
+  **Move all** routes every playing app to the default output.
   **Icon themes**: Windows 11 (bundled Fluent glyphs), KDE Breeze (system theme
   icons) or Lucide (bundled outline glyphs), switchable under Configure →
   Icon theme. Bundled SVGs are tinted to the active foreground color and live in
