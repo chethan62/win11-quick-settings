@@ -40,6 +40,11 @@ PlasmoidItem {
     property string wifiPass: ""
     property string wifiError: ""
     property bool wifiSavedTry: false
+    property var btDevices: []       // bluetoothctl devices: { addr, name, conn, paired }
+    property bool btOpen: false
+    property bool btBusy: false
+    property bool btScanning: false
+    property string btError: ""
     property var sinks: []           // pulse sinks: { idx, name, desc, def }
     property var streams: []         // sink-inputs: { idx, sink, app, vol, mute, icon }
     property var sources: []         // pulse sources: { idx, name, desc, def }
@@ -245,6 +250,46 @@ PlasmoidItem {
         });
     }
 
+    function refreshBt() {
+        if (root.btBusy) return;
+        root.btBusy = true;
+        root.sh("btlist", out => {
+            root.btBusy = false;
+            const a = [];
+            String(out || "").split("\n").forEach(line => {
+                if (!line) return;
+                const f = line.split("\t");
+                if (f.length < 4 || !f[0]) return;
+                a.push({ addr: f[0], name: f[1] || f[0], conn: f[2] === "1", paired: f[3] === "1" });
+            });
+            const s = JSON.stringify(a);
+            if (s !== JSON.stringify(root.btDevices)) root.btDevices = a;
+        });
+    }
+    function startBtScan() {
+        if (root.btScanning) return;
+        root.btError = "";
+        root.btScanning = true;
+        root.refreshBt();
+        root.sh("btscan", () => {
+            root.btScanning = false;
+            root.refreshBt();
+        });
+    }
+    function connectBt(d) {
+        if (!d || !d.addr) return;
+        root.btError = "";
+        if (d.conn) {
+            root.sh("btdisconnect " + q(d.addr), () => { root.refresh(); root.refreshBt(); });
+            return;
+        }
+        root.sh("btconnect " + q(d.addr), (out, code) => {
+            if (code !== 0) root.btError = i18n("Could not connect to %1", d.name);
+            root.refresh();
+            root.refreshBt();
+        });
+    }
+
     function refreshAudio() {
         if (root.audioBusy) return;
         root.audioBusy = true;
@@ -308,13 +353,14 @@ PlasmoidItem {
         root.sh("recmute " + q(idx), root.refreshAudio);
     }
 
-    Timer { interval: 2500; repeat: true; running: root.expanded; triggeredOnStart: true; onTriggered: { root.refresh(); root.refreshAudio() } }
+    Timer { interval: 2500; repeat: true; running: root.expanded; triggeredOnStart: true; onTriggered: { root.refresh(); root.refreshAudio(); if (root.btOpen) root.refreshBt() } }
     Timer { interval: 20000; repeat: true; running: !root.expanded; triggeredOnStart: true; onTriggered: root.refresh() }
     Timer { interval: 5000; repeat: true; running: root.expanded; triggeredOnStart: true; onTriggered: root.refreshTray() }
     Component.onCompleted: refreshTray()
     onExpandedChanged: function() {
         if (root.expanded) { refresh(); refreshTray(); refreshAudio(); }
-        else { menu = null; root.wifiOpen = false; root.wifiPendingSsid = ""; root.wifiError = ""; root.audioOpen = false; }
+        else { menu = null; root.wifiOpen = false; root.wifiPendingSsid = ""; root.wifiError = "";
+            root.btOpen = false; root.btError = ""; root.btScanning = false; root.audioOpen = false; }
     }
 
     // ------------------------------------------------------------------ tiles
@@ -343,12 +389,13 @@ PlasmoidItem {
             const on = st.wifi === "1";
             if (on) {
                 root.wifiOpen = !root.wifiOpen;
-                if (root.wifiOpen) root.refreshWifi();
+                if (root.wifiOpen) { root.btOpen = false; root.refreshWifi(); }
             } else {
                 hold("wifi", "1");
                 sh("wifi on", () => {
                     root.refresh();
                     root.wifiOpen = true;
+                    root.btOpen = false;
                     root.refreshWifi();
                 });
             }
@@ -356,8 +403,19 @@ PlasmoidItem {
         }
         case "bluetooth": {
             const on = st.bt === "1";
-            hold("bt", on ? "0" : "1");
-            sh("bt " + (on ? "off" : "on"), refresh);
+            if (on) {
+                root.btOpen = !root.btOpen;
+                if (root.btOpen) { root.wifiOpen = false; root.startBtScan(); }
+                else root.btError = "";
+            } else {
+                hold("bt", "1");
+                sh("bt on", () => {
+                    root.refresh();
+                    root.wifiOpen = false;
+                    root.btOpen = true;
+                    root.startBtScan();
+                });
+            }
             break;
         }
         case "airplane": {
@@ -563,17 +621,31 @@ PlasmoidItem {
             spacing: Kirigami.Units.smallSpacing
 
             Item {
+                id: muteBtn
                 implicitWidth: Math.round(30 * root.dpiScale); implicitHeight: Math.round(30 * root.dpiScale)
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: row.tip
+                Accessible.focusable: true
+                Accessible.focused: muteBtn.activeFocus
+                Keys.onSpacePressed: row.iconClicked()
+                Keys.onReturnPressed: row.iconClicked()
+                Keys.onEnterPressed: row.iconClicked()
                 Rectangle {
                     anchors.fill: parent; radius: width / 2
                     color: Kirigami.Theme.textColor
                     opacity: sma.pressed ? 0.16 : sma.containsMouse ? 0.10 : 0
+                    border.width: muteBtn.activeFocus ? 2 : 0
+                    border.color: Kirigami.Theme.focusColor
                 }
                 GlyphIcon {
                     anchors.centerIn: parent; source: row.icon; iconTheme: cfg.iconTheme
                     width: Math.round(18 * root.dpiScale); height: Math.round(18 * root.dpiScale)
                 }
-                MouseArea { id: sma; anchors.fill: parent; hoverEnabled: true; onClicked: row.iconClicked() }
+                MouseArea {
+                    id: sma; anchors.fill: parent; hoverEnabled: true
+                    onClicked: { muteBtn.forceActiveFocus(); row.iconClicked(); }
+                }
             }
             T.Slider {
                 id: sl
@@ -636,9 +708,15 @@ PlasmoidItem {
                 delegate: Rectangle {
                     id: devRow
                     required property var modelData
+                    activeFocusOnTab: true
+                    Keys.onSpacePressed: dl.picked(devRow.modelData.name)
+                    Keys.onReturnPressed: dl.picked(devRow.modelData.name)
+                    Keys.onEnterPressed: dl.picked(devRow.modelData.name)
                     Layout.fillWidth: true
                     Layout.preferredHeight: Kirigami.Units.gridUnit * 1.8
                     radius: Math.min(root.cornerPx, height / 2)
+                    border.width: devRow.activeFocus ? 2 : 0
+                    border.color: Kirigami.Theme.focusColor
                     color: devMouse.containsMouse ? root.tileBgHover
                         : (devRow.modelData.def ? root.tileBg : "transparent")
                     RowLayout {
@@ -669,11 +747,15 @@ PlasmoidItem {
                     Accessible.name: devRow.modelData.desc
                         + (devRow.modelData.def ? " " + i18n("Default") : "")
                     Accessible.focusable: true
+                    Accessible.focused: devRow.activeFocus
                     MouseArea {
                         id: devMouse
                         anchors.fill: parent
                         hoverEnabled: true
-                        onClicked: dl.picked(devRow.modelData.name)
+                        onClicked: {
+                            devRow.forceActiveFocus();
+                            dl.picked(devRow.modelData.name);
+                        }
                     }
                     QQC.ToolTip.visible: devMouse.containsMouse
                     QQC.ToolTip.delay: 600
@@ -1069,6 +1151,117 @@ PlasmoidItem {
                 PC3.Label {
                     visible: root.wifiNets.length === 0
                     text: root.wifiBusy ? i18n("Scanning…") : i18n("No Wi-Fi networks found")
+                    opacity: 0.75
+                }
+            }
+
+
+            // Bluetooth device picker (expanded from the Bluetooth tile)
+            ColumnLayout {
+                id: btPanel
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+                visible: root.btOpen && root.st.bt === "1"
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+                    PC3.Label {
+                        Layout.fillWidth: true
+                        text: i18n("Bluetooth devices")
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                    }
+                    PC3.ToolButton {
+                        text: i18n("Turn off")
+                        Accessible.name: i18n("Turn off Bluetooth")
+                        onClicked: {
+                            root.btOpen = false;
+                            root.hold("bt", "0");
+                            root.sh("bt off", root.refresh);
+                        }
+                    }
+                    PC3.ToolButton {
+                        text: root.btScanning ? i18n("Scanning…") : i18n("Scan")
+                        Accessible.name: i18n("Scan for Bluetooth devices")
+                        enabled: !root.btScanning
+                        onClicked: root.startBtScan()
+                    }
+                    PC3.ToolButton {
+                        icon.name: "window-close"
+                        text: i18n("Close")
+                        display: QQC.AbstractButton.IconOnly
+                        Accessible.name: i18n("Close Bluetooth devices")
+                        onClicked: root.btOpen = false
+                    }
+                }
+                PC3.Label {
+                    visible: root.btError !== ""
+                    Layout.fillWidth: true
+                    text: root.btError
+                    color: Kirigami.Theme.negativeTextColor
+                    elide: Text.ElideRight
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    visible: root.btDevices.length > 0
+                    Repeater {
+                        model: root.btDevices
+                        delegate: Rectangle {
+                        id: btRow
+                        required property var modelData
+                        activeFocusOnTab: true
+                        Keys.onSpacePressed: root.connectBt(btRow.modelData)
+                        Keys.onReturnPressed: root.connectBt(btRow.modelData)
+                        Keys.onEnterPressed: root.connectBt(btRow.modelData)
+                        Layout.fillWidth: true
+                        height: Kirigami.Units.gridUnit * 1.8
+                        radius: Math.min(root.cornerPx, height / 2)
+                        border.width: btRow.activeFocus ? 2 : 0
+                        border.color: Kirigami.Theme.focusColor
+                        color: btMouse.containsMouse ? root.tileBgHover
+                            : (btRow.modelData.conn ? root.tileBg : "transparent")
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Kirigami.Units.smallSpacing * 2
+                            anchors.rightMargin: Kirigami.Units.smallSpacing * 4
+                            spacing: Kirigami.Units.smallSpacing
+                            GlyphIcon {
+                                source: "bluetooth"
+                                iconTheme: cfg.iconTheme
+                                Layout.preferredWidth: 18; Layout.preferredHeight: 18
+                            }
+                            PC3.Label {
+                                Layout.fillWidth: true
+                                text: btRow.modelData.name
+                                elide: Text.ElideRight
+                                font.weight: btRow.modelData.conn ? Font.Medium : Font.Normal
+                            }
+                            PC3.Label {
+                                text: btRow.modelData.conn ? i18n("Connected")
+                                    : btRow.modelData.paired ? i18n("Paired") : i18n("Available")
+                                opacity: 0.75
+                            }
+                        }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: btRow.modelData.name + " " + (btRow.modelData.conn
+                            ? i18n("Connected") : btRow.modelData.paired ? i18n("Paired") : i18n("Available"))
+                        Accessible.focusable: true
+                        Accessible.focused: btRow.activeFocus
+                        MouseArea {
+                            id: btMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: { btRow.forceActiveFocus(); root.connectBt(btRow.modelData); }
+                        }
+                        }
+                    }
+                }
+                PC3.Label {
+                    visible: root.btDevices.length === 0
+                    text: root.btScanning ? i18n("Scanning…") : i18n("No Bluetooth devices found")
                     opacity: 0.75
                 }
             }

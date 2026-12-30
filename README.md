@@ -25,7 +25,10 @@ Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
   Clicking the **Wi-Fi tile** expands a network
   picker (connected network pinned first, signal icons, lock marks); open networks
   connect directly and secured ones show an inline password prompt (the password is
-  passed to `nmcli`, so KDE Wallet never prompts). App tray icons are ordered
+  passed to `nmcli`, so KDE Wallet never prompts). Clicking the **Bluetooth tile**
+  expands a device picker (connected/paired first, status labels); **Scan** rescans
+  and a click connects (pairing first if needed) or disconnects a connected device.
+  App tray icons are ordered
   alphabetically by title, and SNI `IconPixmap` payloads are decoded to cached PNGs
   (`~/.cache/win11-quick-settings`) when an app has no themed `IconName`. The applet's own tray tooltip
   refreshes its state on hover, so volume/battery/network text is current even
@@ -87,8 +90,10 @@ License: MIT (see LICENSE).
 - Start Menu: search + `↑/↓/Enter/Esc`; `Tab` to the category list, app list/grid, pinned
   list/grid or Places list; `Enter` launches, `Menu` key opens the jump/unpin menu, `Esc`
   goes back/closes.
-- Win11 Quick Settings: `Tab` through tiles → sliders → tray icons → footer; `Space`/`Enter`
-  toggles, slider arrow keys adjust value, `Esc` closes.
+- Win11 Quick Settings: `Tab` through tiles → pickers (Wi-Fi/Bluetooth rows, audio device
+  rows and inline device choosers) → sliders and their mute buttons → app tray icons →
+  footer; `Space`/`Enter` activates the focused row/button, slider arrow keys adjust
+  value, `Esc` closes. Audio mixer rows expose button roles, names and visible focus rings.
 - Magic Dock: `Left`/`Right` move the dock selection, `Enter`/`Space` launch/activate/minimize,
   `Menu` key opens the window menu.
 

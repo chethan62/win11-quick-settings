@@ -122,6 +122,26 @@ case "$1" in
         else
             timeout 5 bluetoothctl power off
         fi ;;
+    btlist)
+        if has bluetoothctl; then
+            paired=$(timeout 3 bluetoothctl devices Paired 2>/dev/null)
+            conn=$(timeout 3 bluetoothctl devices Connected 2>/dev/null)
+            timeout 3 bluetoothctl devices 2>/dev/null | while read -r tag addr rest; do
+                [ "$tag" = "Device" ] || continue
+                cf=0; pf=0
+                printf '%s\n' "$conn" | grep -q "^Device $addr" && cf=1
+                printf '%s\n' "$paired" | grep -q "^Device $addr" && pf=1
+                [ -n "$rest" ] || rest="$addr"
+                printf '%s\t%s\t%s\t%s\n' "$addr" "$rest" "$cf" "$pf"
+            done | sort -t "$(printf '\t')" -k3,3nr -k4,4nr -k2,2
+        fi ;;
+    btscan) timeout 10 bluetoothctl --timeout 8 scan on >/dev/null 2>&1 ;;
+    btconnect)
+        timeout 20 bluetoothctl connect "$2" >/dev/null 2>&1 || {
+            timeout 20 bluetoothctl pair "$2" >/dev/null 2>&1
+            timeout 20 bluetoothctl connect "$2" >/dev/null 2>&1
+        } ;;
+    btdisconnect) timeout 10 bluetoothctl disconnect "$2" >/dev/null 2>&1 ;;
     airplane)
         if [ "$2" = on ]; then
             nmcli radio all off

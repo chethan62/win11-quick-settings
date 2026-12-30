@@ -1,10 +1,10 @@
 import QtQuick
-import QtQuick.Effects
+import Qt5Compat.GraphicalEffects
 import org.kde.kirigami as Kirigami
 
 // Theme-aware icon: bundled Fluent (Windows 11) or Lucide glyphs, or the
 // system Breeze icon when iconTheme == 1. Bundled SVGs are tinted with
-// MultiEffect so they follow the active foreground color like symbolic icons.
+// ColorOverlay so they follow the active foreground color like symbolic icons.
 Item {
     id: root
     property string source: ""        // logical glyph key, e.g. "wifi-100"
@@ -35,11 +35,10 @@ Item {
         smooth: true
         mipmap: true
     }
-    MultiEffect {
+    ColorOverlay {
         anchors.fill: parent
         visible: root._svg
         source: img
-        colorization: 1.0
-        colorizationColor: root.color
+        color: root.color
     }
 }
