@@ -10,7 +10,8 @@ Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
 - **Flyout**: 3x3 tiles (Wi-Fi, Bluetooth, Airplane mode, Night light, Dark mode,
   Power saver, Do not disturb, Microphone, Screenshot), brightness, volume and
   microphone-gain sliders (click a slider icon to mute), power-mode picker on the
-  **Power saver** tile (performance / balanced / power-saver),
+  **Power saver** tile (performance / balanced / power-saver), screenshot-mode
+  picker on the **Screenshot** tile (region / active window / current screen / full screen),
   app tray icons (left click = activate, right click = dbusmenu context menu),
   battery footer with System Settings / Power buttons; hover tooltips on tiles,
   sliders (live %) and tray icons. Dragging the volume slider while muted

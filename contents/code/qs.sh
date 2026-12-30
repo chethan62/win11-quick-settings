@@ -326,7 +326,13 @@ case "$1" in
     movesourceoutput) pactl move-source-output "$2" "$3" >/dev/null 2>&1 ;;
     recvol) pactl set-source-output-volume "$2" "${3}%" >/dev/null 2>&1 ;;
     recmute) pactl set-source-output-mute "$2" toggle >/dev/null 2>&1 ;;
-    shot) spectacle -r ;;
+    shot)
+        case "$2" in
+            f) spectacle -f ;;
+            a) spectacle -a ;;
+            m) spectacle -m ;;
+            *) spectacle -r ;;
+        esac ;;
     launch) setsid -f sh -c "$2" >/dev/null 2>&1 </dev/null ;;
     logout) busctl --user call org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt promptAll ;;
 esac

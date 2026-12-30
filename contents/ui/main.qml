@@ -49,6 +49,7 @@ PlasmoidItem {
     property var profiles: []        // powerprofilesctl: [{ name, active }]
     property bool powerOpen: false
     property bool powerBusy: false
+    property bool shotOpen: false
     property var sinks: []           // pulse sinks: { idx, name, desc, def }
     property var streams: []         // sink-inputs: { idx, sink, app, vol, mute, icon }
     property var sources: []         // pulse sources: { idx, name, desc, def }
@@ -327,6 +328,11 @@ PlasmoidItem {
             root.refreshBt();
         });
     }
+    function takeShot(mode) {
+        root.shotOpen = false;
+        root.expanded = false;
+        root.sh("shot " + q(mode));
+    }
     function refreshProfiles() {
         if (root.powerBusy) return;
         root.powerBusy = true;
@@ -447,7 +453,7 @@ PlasmoidItem {
         else { menu = null; root.wifiOpen = false; root.wifiPendingSsid = ""; root.wifiError = "";
             root.wifiForgetSsid = "";
             root.btOpen = false; root.btError = ""; root.btScanning = false;
-            root.powerOpen = false; root.audioOpen = false; }
+            root.powerOpen = false; root.audioOpen = false; root.shotOpen = false; }
     }
 
     // ------------------------------------------------------------------ tiles
@@ -476,7 +482,7 @@ PlasmoidItem {
             const on = st.wifi === "1";
             if (on) {
                 root.wifiOpen = !root.wifiOpen;
-                if (root.wifiOpen) { root.btOpen = false; root.powerOpen = false; root.refreshWifi(); }
+                if (root.wifiOpen) { root.btOpen = false; root.powerOpen = false; root.shotOpen = false; root.refreshWifi(); }
             } else {
                 hold("wifi", "1");
                 sh("wifi on", () => {
@@ -492,7 +498,7 @@ PlasmoidItem {
             const on = st.bt === "1";
             if (on) {
                 root.btOpen = !root.btOpen;
-                if (root.btOpen) { root.wifiOpen = false; root.powerOpen = false; root.startBtScan(); }
+                if (root.btOpen) { root.wifiOpen = false; root.powerOpen = false; root.shotOpen = false; root.startBtScan(); }
                 else root.btError = "";
             } else {
                 hold("bt", "1");
@@ -528,6 +534,7 @@ PlasmoidItem {
             if (root.powerOpen) {
                 root.wifiOpen = false;
                 root.btOpen = false;
+                root.shotOpen = false;
                 root.refreshProfiles();
             }
             break;
@@ -539,7 +546,12 @@ PlasmoidItem {
             sh("micmute", refresh);
             break;
         }
-        case "shot": expanded = false; sh("shot"); break;
+        case "shot":
+            root.shotOpen = !root.shotOpen;
+            if (root.shotOpen) {
+                root.wifiOpen = false; root.btOpen = false; root.powerOpen = false;
+            }
+            break;
         }
     }
 
@@ -1493,6 +1505,79 @@ PlasmoidItem {
                             anchors.fill: parent
                             hoverEnabled: true
                             onClicked: { profRow.forceActiveFocus(); root.setProfile(profRow.modelData.name); }
+                        }
+                    }
+                }
+            }
+
+            // Screenshot mode picker (expanded from the Screenshot tile)
+            ColumnLayout {
+                id: shotPanel
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+                visible: root.shotOpen
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+                    PC3.Label {
+                        Layout.fillWidth: true
+                        text: i18n("Take screenshot")
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                    }
+                    PC3.ToolButton {
+                        text: i18n("Close")
+                        icon.name: "window-close"
+                        display: QQC.AbstractButton.IconOnly
+                        Accessible.name: i18n("Close screenshot options")
+                        onClicked: root.shotOpen = false
+                    }
+                }
+                Repeater {
+                    model: [
+                        { mode: "r", label: i18n("Rectangular region"), icon: "screenshot" },
+                        { mode: "a", label: i18n("Active window"), icon: "screenshot" },
+                        { mode: "m", label: i18n("Current screen"), icon: "video-display" },
+                        { mode: "f", label: i18n("Full screen"), icon: "tv" }
+                    ]
+                    delegate: Rectangle {
+                        id: shotRow
+                        required property var modelData
+                        activeFocusOnTab: true
+                        Keys.onSpacePressed: root.takeShot(shotRow.modelData.mode)
+                        Keys.onReturnPressed: root.takeShot(shotRow.modelData.mode)
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Kirigami.Units.gridUnit * 1.8
+                        radius: Math.min(root.cornerPx, height / 2)
+                        border.width: shotRow.activeFocus ? 2 : 0
+                        border.color: Kirigami.Theme.focusColor
+                        color: shotMouse.containsMouse ? root.tileBgHover : "transparent"
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: Kirigami.Units.smallSpacing * 2
+                            anchors.rightMargin: Kirigami.Units.smallSpacing * 4
+                            spacing: Kirigami.Units.smallSpacing
+                            GlyphIcon {
+                                source: shotRow.modelData.icon
+                                iconTheme: cfg.iconTheme
+                                Layout.preferredWidth: 18; Layout.preferredHeight: 18
+                            }
+                            PC3.Label {
+                                Layout.fillWidth: true
+                                text: shotRow.modelData.label
+                                elide: Text.ElideRight
+                            }
+                        }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: shotRow.modelData.label
+                        Accessible.focusable: true
+                        Accessible.focused: shotRow.activeFocus
+                        MouseArea {
+                            id: shotMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: { shotRow.forceActiveFocus(); root.takeShot(shotRow.modelData.mode); }
                         }
                     }
                 }
