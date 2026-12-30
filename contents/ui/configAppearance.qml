@@ -7,6 +7,7 @@ KCM.SimpleKCM {
     id: page
 
     property alias cfg_tileStyle: tileStyle.currentIndex
+    property alias cfg_iconTheme: iconTheme.currentIndex
     property alias cfg_compactIconSize: compactIconSize.value
     property alias cfg_tileIconSize: tileIconSize.value
     property alias cfg_tileHeight: tileHeight.value
@@ -26,6 +27,11 @@ KCM.SimpleKCM {
             id: tileStyle
             Kirigami.FormData.label: i18n("Tile style:")
             model: [i18n("Windows 11 tiles"), i18n("Pills")]
+        }
+        QQC2.ComboBox {
+            id: iconTheme
+            Kirigami.FormData.label: i18n("Icon theme:")
+            model: [i18n("Windows 11 (Fluent)"), i18n("KDE Breeze"), i18n("Lucide")]
         }
         QQC2.SpinBox {
             id: compactIconSize

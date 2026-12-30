@@ -85,19 +85,34 @@ PlasmoidItem {
         const s = st.net || ""; const i = s.indexOf(":");
         return i < 0 ? "" : s.slice(i + 1).replace(/\\:/g, ":");
     }
-    readonly property string netIcon: st.airplane === "1" ? "network-flightmode-on"
-        : netType === "802-11-wireless" ? "network-wireless-100"
-        : netType === "802-3-ethernet" ? "network-wired-activated"
-        : netType !== "" ? "network-wired" : "network-wireless-0"
+    // Logical glyph keys resolved by GlyphIcon per iconTheme (Fluent/Breeze/Lucide).
+    readonly property string netIcon: st.airplane === "1" ? "airplane"
+        : netType === "802-11-wireless" ? "wifi-100"
+        : netType === "802-3-ethernet" ? "ethernet"
+        : netType !== "" ? "ethernet" : "wifi-off"
     readonly property bool hasBattery: st.bat !== undefined && st.bat !== ""
-    readonly property string batteryIcon: hasBattery
-        ? "battery-" + ("00" + Math.round(Number(st.bat) / 10) * 10).slice(-3) + (st.charging === "1" ? "-charging" : "")
-        : "battery-missing"
+    readonly property string batteryIcon: {
+        if (!hasBattery) return "battery-full";
+        if (st.charging === "1") return "battery-charging";
+        const p = Number(st.bat || 0);
+        return p <= 20 ? "battery-low" : p <= 50 ? "battery-mid"
+            : p <= 80 ? "battery-high" : "battery-full";
+    }
     readonly property bool hasVolume: st.vol !== undefined
     readonly property real volume: Number(st.vol || 0)
     readonly property bool muted: st.mute === "1"
-    readonly property string volumeIcon: (muted || volume <= 0) ? "audio-volume-muted"
-        : "audio-headphones"
+    readonly property string volumeIcon: {
+        if (muted || volume <= 0) return "volume-muted";
+        const s = sinks.find(x => x.def);
+        return (s && s.icon === "audio-headphones") ? "headphones" : "volume";
+    }
+    function deviceGlyph(breeze) {
+        if (breeze === "audio-headphones") return "headphones";
+        if (breeze === "video-display") return "tv";
+        if (breeze === "audio-card") return "audio-card";
+        if (breeze === "audio-input-microphone") return "mic";
+        return "speaker";
+    }
 
     // ------------------------------------------------------- do not disturb
     NotificationManager.Settings {
@@ -306,20 +321,20 @@ PlasmoidItem {
     readonly property var tiles: [
         { key: "wifi", label: i18n("Wi-Fi"), icon: root.netIcon, active: st.wifi === "1",
           available: st.wifihw === "1", sub: st.wifi === "1" ? (root.netName || i18n("On")) : i18n("Off") },
-        { key: "bluetooth", label: i18n("Bluetooth"), icon: "network-bluetooth", active: st.bt === "1",
+        { key: "bluetooth", label: i18n("Bluetooth"), icon: "bluetooth", active: st.bt === "1",
           available: st.bthw === "1", sub: st.bt === "1" ? i18n("On") : i18n("Off") },
-        { key: "airplane", label: i18n("Airplane mode"), icon: "network-flightmode-on", active: st.airplane === "1",
+        { key: "airplane", label: i18n("Airplane mode"), icon: "airplane", active: st.airplane === "1",
           available: st.airplanehw === "1" },
-        { key: "night", label: i18n("Night light"), icon: st.night === "1" ? "redshift-status-on-symbolic" : "redshift-status-off-symbolic",
+        { key: "night", label: i18n("Night light"), icon: "night-light",
           active: st.night === "1", available: true },
-        { key: "dark", label: i18n("Dark mode"), icon: st.dark === "1" ? "weather-clear-night-symbolic" : "weather-clear-symbolic", active: st.dark === "1", available: true },
-        { key: "saver", label: i18n("Power saver"), icon: "battery-020-symbolic", active: st.saver === "1",
+        { key: "dark", label: i18n("Dark mode"), icon: st.dark === "1" ? "moon" : "sun", active: st.dark === "1", available: true },
+        { key: "saver", label: i18n("Power saver"), icon: "battery-saver", active: st.saver === "1",
           available: st.saverhw === "1" },
-        { key: "dnd", label: i18n("Do not disturb"), icon: dndOn ? "notifications-disabled" : "notifications",
+        { key: "dnd", label: i18n("Do not disturb"), icon: dndOn ? "bell-off" : "bell",
           active: dndOn, available: true },
-        { key: "mic", label: i18n("Microphone"), icon: "audio-input-microphone", active: st.micmute === "1",
+        { key: "mic", label: i18n("Microphone"), icon: st.micmute === "1" ? "mic-off" : "mic", active: st.micmute === "1",
           available: st.micmute !== undefined },
-        { key: "shot", label: i18n("Screenshot"), icon: "camera-photo", active: false, available: true }
+        { key: "shot", label: i18n("Screenshot"), icon: "screenshot", active: false, available: true }
     ].filter(t => t.available)
 
     function act(key) {
@@ -489,8 +504,9 @@ PlasmoidItem {
                 anchors.bottomMargin: tile.pill ? 8 : (tile.twoLine ? 7 : 9)
                 spacing: (tile.pill || tile.twoLine) ? 0 : 2
 
-                Kirigami.Icon {
+                GlyphIcon {
                     source: tile.info.icon
+                    iconTheme: cfg.iconTheme
                     color: tile.fg
                     Layout.preferredWidth: root.tileIconPx
                     Layout.preferredHeight: root.tileIconPx
@@ -553,8 +569,8 @@ PlasmoidItem {
                     color: Kirigami.Theme.textColor
                     opacity: sma.pressed ? 0.16 : sma.containsMouse ? 0.10 : 0
                 }
-                Kirigami.Icon {
-                    anchors.centerIn: parent; source: row.icon
+                GlyphIcon {
+                    anchors.centerIn: parent; source: row.icon; iconTheme: cfg.iconTheme
                     width: Math.round(18 * root.dpiScale); height: Math.round(18 * root.dpiScale)
                 }
                 MouseArea { id: sma; anchors.fill: parent; hoverEnabled: true; onClicked: row.iconClicked() }
@@ -630,8 +646,10 @@ PlasmoidItem {
                         anchors.leftMargin: Kirigami.Units.smallSpacing * 2
                         anchors.rightMargin: Kirigami.Units.smallSpacing * 4
                         spacing: Kirigami.Units.smallSpacing
-                        Kirigami.Icon {
-                            source: devRow.modelData.icon || dl.fallbackIcon
+                        GlyphIcon {
+                            source: root.deviceGlyph(devRow.modelData.icon || dl.fallbackIcon)
+                            breezeName: devRow.modelData.icon || dl.fallbackIcon
+                            iconTheme: cfg.iconTheme
                             Layout.preferredWidth: 18; Layout.preferredHeight: 18
                         }
                         PC3.Label {
@@ -640,9 +658,10 @@ PlasmoidItem {
                             elide: Text.ElideRight
                             font.weight: devRow.modelData.def ? Font.Medium : Font.Normal
                         }
-                        Kirigami.Icon {
+                        GlyphIcon {
                             visible: devRow.modelData.def
-                            source: "checkmark"
+                            source: "check"
+                            iconTheme: cfg.iconTheme
                             Layout.preferredWidth: 14; Layout.preferredHeight: 14
                         }
                     }
@@ -656,6 +675,9 @@ PlasmoidItem {
                         hoverEnabled: true
                         onClicked: dl.picked(devRow.modelData.name)
                     }
+                    QQC.ToolTip.visible: devMouse.containsMouse
+                    QQC.ToolTip.delay: 600
+                    QQC.ToolTip.text: devRow.modelData.desc
                 }
             }
         }
@@ -669,9 +691,9 @@ PlasmoidItem {
             property var devices: []
             property string deviceIcon: "audio-card"
             property string deviceLabel: "Output"
-            property string appFallbackIcon: "audio-x-generic-symbolic"
-            property string activeIcon: "audio-volume-medium"
-            property string mutedIcon: "audio-volume-muted"
+            property string appFallbackIcon: "music"
+            property string activeIcon: "volume"
+            property string mutedIcon: "volume-muted"
             signal moveRequested(var idx, string deviceName)
             signal volChanged(var idx, real v)
             signal muteToggled(var idx)
@@ -686,7 +708,14 @@ PlasmoidItem {
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
                 Kirigami.Icon {
-                    source: srow.info.icon !== "" ? srow.info.icon : srow.appFallbackIcon
+                    visible: srow.info.icon !== ""
+                    source: srow.info.icon
+                    Layout.preferredWidth: 18; Layout.preferredHeight: 18
+                }
+                GlyphIcon {
+                    visible: srow.info.icon === ""
+                    source: srow.appFallbackIcon
+                    iconTheme: cfg.iconTheme
                     Layout.preferredWidth: 18; Layout.preferredHeight: 18
                 }
                 PC3.Label {
@@ -723,10 +752,10 @@ PlasmoidItem {
                 Layout.fillWidth: true
                 sourceComponent: sliderRowComp
                 onLoaded: {
-                    item.icon = Qt.binding(() => srow.info.mute
+                    item.icon = Qt.binding(() => (srow.info && srow.info.mute)
                         ? srow.mutedIcon : srow.activeIcon);
-                    item.tip = srow.info.app;
-                    item.value = Qt.binding(() => srow.info.mute ? 0 : srow.info.vol);
+                    item.tip = Qt.binding(() => srow.info ? srow.info.app : "");
+                    item.value = Qt.binding(() => (srow.info && srow.info.mute) ? 0 : (srow.info ? srow.info.vol : 0));
                     item.iconClicked.connect(() => srow.muteToggled(srow.info.idx));
                     item.userMoved.connect(v => {
                         if (srow.info.mute && v > 0) srow.muteToggled(srow.info.idx);
@@ -760,8 +789,8 @@ PlasmoidItem {
                 border.width: ib.activeFocus ? 2 : 0
                 border.color: Kirigami.Theme.focusColor
             }
-            Kirigami.Icon {
-                anchors.centerIn: parent; source: ib.icon
+            GlyphIcon {
+                anchors.centerIn: parent; source: ib.icon; iconTheme: cfg.iconTheme
                 width: Math.round(18 * root.dpiScale); height: Math.round(18 * root.dpiScale)
                 scale: ibma.pressed ? 0.92 : 1
             }
@@ -818,16 +847,18 @@ PlasmoidItem {
             anchors.centerIn: parent
             spacing: 4
 
-            Kirigami.Icon { source: root.netIcon; Layout.preferredWidth: compact.slot; Layout.preferredHeight: compact.slot }
-            Kirigami.Icon {
+            GlyphIcon { source: root.netIcon; iconTheme: cfg.iconTheme; Layout.preferredWidth: compact.slot; Layout.preferredHeight: compact.slot }
+            GlyphIcon {
                 source: root.volumeIcon
+                iconTheme: cfg.iconTheme
                 Layout.preferredWidth: compact.slot
                 Layout.preferredHeight: compact.slot
                 visible: root.hasVolume
             }
-            Kirigami.Icon { source: root.batteryIcon; Layout.preferredWidth: compact.slot; Layout.preferredHeight: compact.slot; visible: root.hasBattery }
-            Kirigami.Icon {
-                source: "arrow-up"
+            GlyphIcon { source: root.batteryIcon; iconTheme: cfg.iconTheme; Layout.preferredWidth: compact.slot; Layout.preferredHeight: compact.slot; visible: root.hasBattery }
+            GlyphIcon {
+                source: "chevron-up"
+                iconTheme: cfg.iconTheme
                 Layout.preferredWidth: compact.arrow; Layout.preferredHeight: compact.arrow
                 visible: root.trayItems.length > 0
                 rotation: root.expanded ? 180 : 0
@@ -998,10 +1029,11 @@ PlasmoidItem {
                             anchors.leftMargin: Kirigami.Units.smallSpacing * 2
                             anchors.rightMargin: Kirigami.Units.smallSpacing * 4
                             spacing: Kirigami.Units.smallSpacing
-                            Kirigami.Icon {
-                                source: netRow.modelData.signal >= 75 ? "network-wireless-100"
-                                    : netRow.modelData.signal >= 50 ? "network-wireless-75"
-                                    : netRow.modelData.signal >= 25 ? "network-wireless-50" : "network-wireless-25"
+                            GlyphIcon {
+                                source: netRow.modelData.signal >= 75 ? "wifi-100"
+                                    : netRow.modelData.signal >= 50 ? "wifi-75"
+                                    : netRow.modelData.signal >= 25 ? "wifi-50" : "wifi-25"
+                                iconTheme: cfg.iconTheme
                                 Layout.preferredWidth: 18; Layout.preferredHeight: 18
                             }
                             PC3.Label {
@@ -1015,9 +1047,10 @@ PlasmoidItem {
                                 text: i18n("Connected")
                                 opacity: 0.75
                             }
-                            Kirigami.Icon {
+                            GlyphIcon {
                                 visible: netRow.modelData.secured
-                                source: "object-locked"
+                                source: "lock"
+                                iconTheme: cfg.iconTheme
                                 Layout.preferredWidth: 14; Layout.preferredHeight: 14
                                 opacity: 0.75
                             }
@@ -1054,7 +1087,7 @@ PlasmoidItem {
                     visible: active
                     sourceComponent: sliderRowComp
                     onLoaded: {
-                        item.icon = "brightness-high";
+                        item.icon = "brightness";
                         item.tip = i18n("Brightness");
                         item.minimum = 0.01;
                         item.value = Qt.binding(() => Number(root.st.bright || 0) / 100);
@@ -1094,10 +1127,24 @@ PlasmoidItem {
 
                 PC3.ToolButton {
                     Layout.fillWidth: true
-                    icon.name: root.currentSinkIcon
-                    text: root.currentSinkDesc || i18n("Output device")
-                    display: QQC.AbstractButton.TextBesideIcon
                     Accessible.name: i18n("Output device: %1", root.currentSinkDesc)
+                    contentItem: RowLayout {
+                        spacing: Kirigami.Units.smallSpacing
+                        GlyphIcon {
+                            source: root.deviceGlyph(root.currentSinkIcon)
+                            breezeName: root.currentSinkIcon
+                            iconTheme: cfg.iconTheme
+                            Layout.preferredWidth: 18; Layout.preferredHeight: 18
+                        }
+                        PC3.Label {
+                            Layout.fillWidth: true
+                            text: root.currentSinkDesc || i18n("Output device")
+                            elide: Text.ElideRight
+                        }
+                    }
+                    QQC.ToolTip.visible: hovered
+                    QQC.ToolTip.delay: 600
+                    QQC.ToolTip.text: i18n("Output device: %1", root.currentSinkDesc)
                     onClicked: {
                         root.audioOpen = !root.audioOpen;
                         if (root.audioOpen) root.refreshAudio();
@@ -1105,11 +1152,25 @@ PlasmoidItem {
                 }
                 PC3.ToolButton {
                     Layout.fillWidth: true
-                    icon.name: root.currentSourceIcon
-                    text: root.currentSourceDesc || i18n("Input device")
-                    display: QQC.AbstractButton.TextBesideIcon
                     visible: root.sources.length > 0
                     Accessible.name: i18n("Input device: %1", root.currentSourceDesc)
+                    contentItem: RowLayout {
+                        spacing: Kirigami.Units.smallSpacing
+                        GlyphIcon {
+                            source: root.deviceGlyph(root.currentSourceIcon)
+                            breezeName: root.currentSourceIcon
+                            iconTheme: cfg.iconTheme
+                            Layout.preferredWidth: 18; Layout.preferredHeight: 18
+                        }
+                        PC3.Label {
+                            Layout.fillWidth: true
+                            text: root.currentSourceDesc || i18n("Input device")
+                            elide: Text.ElideRight
+                        }
+                    }
+                    QQC.ToolTip.visible: hovered && root.sources.length > 0
+                    QQC.ToolTip.delay: 600
+                    QQC.ToolTip.text: i18n("Input device: %1", root.currentSourceDesc)
                     onClicked: {
                         root.audioOpen = !root.audioOpen;
                         if (root.audioOpen) root.refreshAudio();
@@ -1217,9 +1278,9 @@ PlasmoidItem {
                                 item.devices = Qt.binding(() => root.sources);
                                 item.deviceIcon = "audio-input-microphone";
                                 item.deviceLabel = "Input";
-                                item.appFallbackIcon = "audio-input-microphone";
-                                item.activeIcon = "audio-input-microphone";
-                                item.mutedIcon = "microphone-sensitivity-muted-symbolic";
+                                item.appFallbackIcon = "mic";
+                                item.activeIcon = "mic";
+                                item.mutedIcon = "mic-off";
                                 item.moveRequested.connect((idx, n) => root.moveRecStream(idx, n));
                                 item.volChanged.connect((idx, v) => root.setRecVol(idx, v));
                                 item.muteToggled.connect(idx => root.toggleRecMute(idx));
@@ -1287,9 +1348,10 @@ PlasmoidItem {
                 visible: cfg.showFooter
                 spacing: Kirigami.Units.smallSpacing
 
-                Kirigami.Icon {
+                GlyphIcon {
                     readonly property bool bat: root.hasBattery
                     source: bat ? root.batteryIcon : root.netIcon
+                    iconTheme: cfg.iconTheme
                     Layout.preferredWidth: Math.round(18 * root.dpiScale)
                     Layout.preferredHeight: Math.round(18 * root.dpiScale)
                     Layout.leftMargin: Kirigami.Units.smallSpacing
@@ -1306,7 +1368,7 @@ PlasmoidItem {
                 Loader {
                     sourceComponent: iconBtnComp
                     onLoaded: {
-                        item.icon = "configure";
+                        item.icon = "settings";
                         item.tip = i18n("System Settings");
                         item.clicked.connect(() => { root.expanded = false; root.sh("launch systemsettings"); });
                     }
@@ -1314,7 +1376,7 @@ PlasmoidItem {
                 Loader {
                     sourceComponent: iconBtnComp
                     onLoaded: {
-                        item.icon = "system-shutdown";
+                        item.icon = "power";
                         item.tip = i18n("Power");
                         item.clicked.connect(() => { root.expanded = false; root.sh("logout"); });
                     }
@@ -1346,7 +1408,7 @@ PlasmoidItem {
                     Loader {
                         sourceComponent: iconBtnComp
                         onLoaded: {
-                            item.icon = "arrow-left";
+                            item.icon = "chevron-left";
                             item.tip = i18n("Back");
                             item.clicked.connect(() => root.menuBack());
                         }
@@ -1428,9 +1490,10 @@ PlasmoidItem {
                     elide: Text.ElideRight
                     opacity: mi.info.enabled ? 1 : 0.4
                 }
-                Kirigami.Icon {
+                GlyphIcon {
                     visible: mi.info.sub || mi.info.checked
-                    source: mi.info.sub ? "arrow-right" : "checkmark"
+                    source: mi.info.sub ? "chevron-right" : "check"
+                    iconTheme: cfg.iconTheme
                     Layout.preferredWidth: 14
                     Layout.preferredHeight: 14
                     opacity: mi.info.enabled ? 0.9 : 0.4

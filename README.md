@@ -6,7 +6,7 @@ Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
 
 - **Panel**: wifi / volume / battery icons + overflow chevron (click = flyout, wheel
   over the volume icon = adjust volume, 1 step = 5%). The volume icon uses the
-  `audio-headphones` glyph (muted shows the muted speaker).
+  speaker glyph (muted shows the muted speaker; headphones devices show headphones).
 - **Flyout**: 3x3 tiles (Wi-Fi, Bluetooth, Airplane mode, Night light, Dark mode,
   Power saver, Do not disturb, Microphone, Screenshot), brightness + volume sliders,
   app tray icons (left click = activate, right click = dbusmenu context menu),
@@ -17,7 +17,11 @@ Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
   output or microphone (streams on the old default follow it), plus per-application
   rows with mute, volume slider and an output-device menu (applications) or
   input-device menu (recording apps), with device and app icons and tooltips
-  naming the current device.
+  naming the current device (full device names in tooltips when labels truncate).
+  **Icon themes**: Windows 11 (bundled Fluent glyphs), KDE Breeze (system theme
+  icons) or Lucide (bundled outline glyphs), switchable under Configure →
+  Icon theme. Bundled SVGs are tinted to the active foreground color and live in
+  `contents/icons/` (Fluent UI System Icons, MIT; Lucide, ISC — licenses included).
   Clicking the **Wi-Fi tile** expands a network
   picker (connected network pinned first, signal icons, lock marks); open networks
   connect directly and secured ones show an inline password prompt (the password is
@@ -71,8 +75,7 @@ The source checkout and `releases/*.plasmoid` stay untouched; reinstall anytime 
 
 ![Configure page](docs/configure.png)
 
-Right-click the widget > **Configure Win11 Quick Settings**: panel/tile icon sizes,
-tile style, tile height, columns, spacing, corner radius, popup width, which slider/tray/footer
+Right-click the widget > **Configure Win11 Quick Settings**: icon theme (Windows 11 Fluent / KDE Breeze / Lucide), panel/tile icon sizes, tile style, tile height, columns, spacing, corner radius, popup width, which slider/tray/footer
 sections show, and the dark/light color scheme names used by the Dark mode tile.
 
 License: MIT (see LICENSE).
