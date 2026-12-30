@@ -26,7 +26,9 @@ Windows 11-style system tray + quick-settings flyout for KDE Plasma 6.
   Clicking the **Wi-Fi tile** expands a network
   picker (connected network pinned first, signal icons, lock marks); open networks
   connect directly and secured ones show an inline password prompt (the password is
-  passed to `nmcli`, so KDE Wallet never prompts). Clicking the **Bluetooth tile**
+  passed to `nmcli`, so KDE Wallet never prompts); clicking the connected network
+  disconnects it, and saved profiles not in range are listed as **Saved** (click
+  connects via the stored profile, no wallet prompt). Clicking the **Bluetooth tile**
   expands a device picker (connected/paired first, status labels); **Scan** rescans
   and a click connects (pairing first if needed) or disconnects a connected device.
   A bundled BlueZ pairing agent (`contents/code/bt-agent.py`, registered as default

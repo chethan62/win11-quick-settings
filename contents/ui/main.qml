@@ -207,17 +207,28 @@ PlasmoidItem {
         if (root.st.wifi !== "1") { root.wifiNets = []; root.wifiBusy = false; return; }
         root.wifiBusy = true;
         sh("wifilist", out => {
-            root.wifiBusy = false;
             const a = [];
             String(out || "").split("\n").forEach(line => {
                 if (!line) return;
                 const f = line.split("\t");
                 if (f.length < 4) return;
                 a.push({ inuse: f[0] === "1", signal: Number(f[1] || 0),
-                         secured: f[2] !== "", ssid: f.slice(3).join("\t") });
+                         secured: f[2] !== "", saved: false, ssid: f.slice(3).join("\t") });
             });
-            a.sort((x, y) => (Number(y.inuse) - Number(x.inuse)) || (y.signal - x.signal));
-            root.wifiNets = a;
+            // Saved profiles not currently in range: connect via the stored
+            // profile (non-interactive; no KDE Wallet prompt).
+            const seen = new Set(a.map(x => x.ssid));
+            sh("wifisaved", sout => {
+                root.wifiBusy = false;
+                String(sout || "").split("\n").forEach(line => {
+                    const ssid = line.trim().replace(/\\:/g, ":");
+                    if (!ssid || seen.has(ssid)) return;
+                    a.push({ inuse: false, signal: 0, secured: true, saved: true, ssid: ssid });
+                });
+                a.sort((x, y) => (Number(y.inuse) - Number(x.inuse))
+                    || (Number(x.saved) - Number(y.saved)) || (y.signal - x.signal));
+                root.wifiNets = a;
+            });
         });
     }
 
@@ -225,6 +236,22 @@ PlasmoidItem {
         if (!net || !net.ssid) return;
         root.wifiError = "";
         root.wifiPass = "";
+        if (net.inuse) {
+            root.sh("wifidisconnect " + q(net.ssid), (out, code) => {
+                if (code !== 0) root.wifiError = i18n("Could not disconnect from %1", net.ssid);
+                root.refresh();
+                root.refreshWifi();
+            });
+            return;
+        }
+        if (net.saved) {
+            root.sh("wifisavedconnect " + q(net.ssid), (out, code) => {
+                if (code !== 0) root.wifiError = i18n("Could not connect to %1", net.ssid);
+                root.refresh();
+                root.refreshWifi();
+            });
+            return;
+        }
         // Secured networks always go through our password prompt: letting nmcli
         // reuse a saved profile triggers a KDE Wallet unlock dialog instead.
         if (net.secured && !net.inuse) {
@@ -1136,12 +1163,12 @@ PlasmoidItem {
                                 font.weight: netRow.modelData.inuse ? Font.Medium : Font.Normal
                             }
                             PC3.Label {
-                                visible: netRow.modelData.inuse
-                                text: i18n("Connected")
+                                visible: netRow.modelData.inuse || netRow.modelData.saved
+                                text: netRow.modelData.inuse ? i18n("Connected") : i18n("Saved")
                                 opacity: 0.75
                             }
                             GlyphIcon {
-                                visible: netRow.modelData.secured
+                                visible: netRow.modelData.secured && !netRow.modelData.saved
                                 source: "lock"
                                 iconTheme: cfg.iconTheme
                                 Layout.preferredWidth: 14; Layout.preferredHeight: 14
@@ -1149,7 +1176,8 @@ PlasmoidItem {
                             }
                         }
                         Accessible.role: Accessible.Button
-                        Accessible.name: netRow.modelData.ssid + (netRow.modelData.inuse ? " " + i18n("Connected") : "")
+                        Accessible.name: netRow.modelData.ssid
+                            + (netRow.modelData.inuse ? " " + i18n("Connected") : netRow.modelData.saved ? " " + i18n("Saved") : "")
                         Accessible.focusable: true
                         MouseArea {
                             id: netMouse
@@ -1157,6 +1185,11 @@ PlasmoidItem {
                             hoverEnabled: true
                             onClicked: root.connectWifi(netRow.modelData)
                         }
+                        QQC.ToolTip.visible: netMouse.containsMouse
+                        QQC.ToolTip.delay: 600
+                        QQC.ToolTip.text: netRow.modelData.inuse ? i18n("Click to disconnect")
+                            : netRow.modelData.saved ? i18n("Connect using saved profile")
+                            : i18n("Click to connect")
                     }
                 }
                 PC3.Label {

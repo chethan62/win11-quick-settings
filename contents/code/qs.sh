@@ -123,6 +123,13 @@ case "$1" in
                 printf '%s\t%s\t%s\t%s\n' "$u" "$signal" "$sec" "$ssid"
             done | sort -t "$(printf '\t')" -k2,2nr
         fi ;;
+    wifidisconnect) nmcli connection down id "$2" >/dev/null 2>&1 ;;
+    wifisaved)
+        if has nmcli; then
+            nmcli -t -f NAME,TYPE,ACTIVE connection show 2>/dev/null \
+                | awk -F: '$2 == "802-11-wireless" && $3 != "yes" { print $1 }'
+        fi ;;
+    wifisavedconnect) nmcli -w 20 connection up id "$2" >/dev/null 2>&1 ;;
     wificonnect)
         ssid="$2"; pass="$3"
         if [ -n "$pass" ]; then
